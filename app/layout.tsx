@@ -16,7 +16,7 @@ const mono = IBM_Plex_Mono({
 });
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://sourcecontrol.audio";
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://source01control.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

@@ -89,10 +89,11 @@ export function StoreProductCard({ product }: StoreProductCardProps) {
             />
             <Link
               href={getStoreProductPath(product.id)}
-              className="store-product-card__view-product font-[family-name:var(--font-mono)]"
+              className="store-download-formats__option store-download-formats__option--view font-[family-name:var(--font-mono)]"
               onClick={(event) => event.stopPropagation()}
             >
-              VIEW PRODUCT
+              <span>VIEW PRODUCT</span>
+              <span aria-hidden>→</span>
             </Link>
           </div>
         ) : null}

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://sourcecontrol.audio";
+const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://source01control.com";
 
 export default function robots(): MetadataRoute.Robots {
   return {

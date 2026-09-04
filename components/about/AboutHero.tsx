@@ -18,10 +18,10 @@ const itemVariants = {
 export function AboutHero() {
   return (
     <section
-      className="relative border-b border-white/15 bg-black"
+      className="about-hero relative border-b border-white/15 bg-black"
       aria-label="About"
     >
-      <div className="hero-shell !pb-0">
+      <div className="hero-shell about-hero__content !pb-0">
         <motion.div
           className="hero-brand"
           initial="hidden"
@@ -62,7 +62,7 @@ export function AboutHero() {
       </div>
 
       <div
-        className="about-body w-full px-4 sm:px-6 lg:px-8 xl:px-10 pt-12 sm:pt-16 lg:pt-20 pb-20 lg:pb-28"
+        className="about-body about-hero__body w-full px-4 sm:px-6 lg:px-8 xl:px-10 pt-12 sm:pt-16 lg:pt-20 pb-20 lg:pb-28"
         aria-label="About content"
       >
         <p className="about-body__text">{aboutBody}</p>

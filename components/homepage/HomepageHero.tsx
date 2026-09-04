@@ -1,21 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { motion } from "framer-motion";
 import { featuredRelease } from "@/lib/homepage";
 import { journalPosts } from "@/lib/data";
+import { events, eventHref } from "@/lib/events";
 import {
-  formatReleaseDate,
   getReleaseBackgroundImage,
   getReleaseExcerpt,
 } from "@/lib/releases";
 import {
   SAMPLE_PACK_ARTWORK,
-  SAMPLE_PACK_COPY,
   samplePackHref,
 } from "@/lib/sample-pack";
 import { GlitchOverlay } from "@/components/GlitchOverlay";
+import { HomeFeedItem } from "./HomeFeedItem";
 
 const heroEase = [0.22, 1, 0.36, 1] as const;
 
@@ -28,23 +27,19 @@ const itemVariants = {
   },
 };
 
-function formatFeatureDate(iso: string): string {
-  const date = new Date(`${iso}T12:00:00`);
-  return date
-    .toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-    .toUpperCase();
+function getEventExcerpt(about?: string): string {
+  if (!about?.trim()) return "Live date from Source Control.";
+  const first = about.trim().split(/\n\n/)[0] ?? "";
+  const sentence = first.match(/^[\s\S]*?[.!?]/)?.[0] ?? first;
+  return sentence.trim();
 }
 
-const featuredNote =
-  journalPosts.find((post) => post.slug === "warehouse-culture") ??
-  journalPosts[0];
-
 export function HomepageHero() {
-  const featured = featuredRelease;
+  const note =
+    journalPosts.find((post) => post.slug === "warehouse-culture") ??
+    journalPosts[0];
+  const release = featuredRelease;
+  const event = events[0];
 
   return (
     <>
@@ -52,23 +47,23 @@ export function HomepageHero() {
         <div className="home-hero__media" aria-hidden="true">
           <motion.div
             className="home-hero__image"
-            initial={{ scale: 1.06, opacity: 0.85 }}
+            initial={{ scale: 1.04, opacity: 0.85 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 1.4, ease: heroEase }}
           >
             <Image
               src="/images/website-fx/hero-tower.webp"
               alt=""
-              fill
+              width={1024}
+              height={768}
               priority
-              className="object-cover object-center"
-              sizes="100vw"
+              className="home-hero__photo"
+              sizes="(max-width: 900px) 100vw, 56rem"
             />
           </motion.div>
           <div className="home-hero__veil" />
+          <GlitchOverlay className="glitch-overlay--hero" />
         </div>
-
-        <GlitchOverlay className="glitch-overlay--hero" />
 
         <div className="home-hero__inner">
           <motion.div
@@ -103,108 +98,52 @@ export function HomepageHero() {
         </div>
       </section>
 
-      <div className="home-page__content">
-        {featuredNote ? (
-          <section className="home-page__section" aria-label="Featured">
-            <h2 className="home-page__section-label">
-              <span aria-hidden="true">/</span> Featured
-            </h2>
+      <section className="home-feed" aria-label="Latest">
+        <div className="home-feed__list">
+          {note ? (
+            <HomeFeedItem
+              href={`/journal/${note.slug}`}
+              image={note.cover?.url ?? "/images/artists/mono code dj.webp"}
+              imageAlt={note.cover?.alt ?? note.title}
+              tag="FIELD NOTES"
+              title={note.title}
+              excerpt={note.excerpt}
+              priority
+            />
+          ) : null}
 
-            <Link
-              href={`/journal/${featuredNote.slug}`}
-              className="field-notes-featured group"
-            >
-              <div className="field-notes-featured__media">
-                {featuredNote.cover ? (
-                  <Image
-                    src={featuredNote.cover.url}
-                    alt={featuredNote.cover.alt}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 1023px) 100vw, 55vw"
-                    priority
-                  />
-                ) : (
-                  <div className="field-notes-featured__placeholder" />
-                )}
-              </div>
-              <div className="field-notes-featured__copy">
-                <p className="field-notes-meta">
-                  {formatFeatureDate(featuredNote.publishedAt)}
-                </p>
-                <h3 className="field-notes-featured__title">
-                  {featuredNote.title}
-                </h3>
-                <p className="field-notes-featured__excerpt">
-                  {featuredNote.excerpt}
-                </p>
-                <p className="field-notes-featured__byline">Source Control</p>
-              </div>
-            </Link>
-          </section>
-        ) : null}
+          {release ? (
+            <HomeFeedItem
+              href={release.href}
+              image={getReleaseBackgroundImage(release.catalog, release.image)}
+              imageAlt={release.alt}
+              tag="RELEASE"
+              title={release.title}
+              excerpt={getReleaseExcerpt(release)}
+            />
+          ) : null}
 
-        {featured ? (
-          <section className="home-page__section" aria-label="Latest">
-            <h2 className="home-page__section-label">
-              <span aria-hidden="true">/</span> Latest
-            </h2>
+          {event ? (
+            <HomeFeedItem
+              href={eventHref(event.slug)}
+              image={event.artwork}
+              imageAlt={event.alt}
+              tag="EVENT"
+              title={event.title}
+              excerpt={getEventExcerpt(event.about)}
+            />
+          ) : null}
 
-            <Link href={featured.href} className="releases-catalogue-item group">
-              <div className="releases-catalogue-item__media">
-                <Image
-                  src={getReleaseBackgroundImage(featured.catalog, featured.image)}
-                  alt={featured.alt}
-                  fill
-                  className="object-cover"
-                  sizes="(max-width: 639px) 40vw, 220px"
-                />
-              </div>
-              <div className="releases-catalogue-item__copy">
-                <p className="releases-page__meta">
-                  {formatReleaseDate(featured.releaseDate)} · {featured.catalog}
-                </p>
-                <h3 className="releases-catalogue-item__title">
-                  {featured.title}
-                </h3>
-                <p className="releases-catalogue-item__excerpt">
-                  {getReleaseExcerpt(featured)}
-                </p>
-                <p className="releases-catalogue-item__artist">
-                  {featured.artist}
-                </p>
-              </div>
-            </Link>
-          </section>
-        ) : null}
-
-        <section className="home-page__section" aria-label="Sample pack">
-          <h2 className="home-page__section-label">
-            <span aria-hidden="true">/</span> Free
-          </h2>
-
-          <Link href={samplePackHref} className="releases-catalogue-item group">
-            <div className="releases-catalogue-item__media">
-              <Image
-                src={SAMPLE_PACK_ARTWORK}
-                alt="Source Control Sample Pack Vol. 1 artwork"
-                fill
-                className="object-cover object-center"
-                sizes="(max-width: 639px) 40vw, 220px"
-              />
-            </div>
-            <div className="releases-catalogue-item__copy">
-              <p className="releases-page__meta">Sample Pack Vol. 1</p>
-              <h3 className="releases-catalogue-item__title">
-                Unlock the free Source Control sample pack
-              </h3>
-              <p className="releases-catalogue-item__excerpt">
-                {SAMPLE_PACK_COPY}
-              </p>
-            </div>
-          </Link>
-        </section>
-      </div>
+          <HomeFeedItem
+            href={samplePackHref}
+            image={SAMPLE_PACK_ARTWORK}
+            imageAlt="Source Control Sample Pack Vol. 1 artwork"
+            tag="FREE"
+            title="Unlock the free Source Control sample pack"
+            excerpt=""
+          />
+        </div>
+      </section>
     </>
   );
 }

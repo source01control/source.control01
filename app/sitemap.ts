@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { journalPosts } from "@/lib/data";
 import { releases } from "@/lib/releases";
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://sourcecontrol.audio";
+const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://source01control.com";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes: MetadataRoute.Sitemap = [
