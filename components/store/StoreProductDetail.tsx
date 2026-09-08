@@ -3,11 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useCart } from "@/components/cart/CartProvider";
 import { KitSamplePackEmbed } from "@/components/sample-pack/KitSamplePackEmbed";
+import { parsePriceLabel, productCartItemId } from "@/lib/cart";
 import type { Release } from "@/lib/releases";
 import { SAMPLE_PACK_COPY } from "@/lib/sample-pack";
-import type { DigitalDownloadFormat, StoreProduct } from "@/lib/store";
+import {
+  getStoreProductPath,
+  type DigitalDownloadFormat,
+  type StoreProduct,
+} from "@/lib/store";
 import { StoreTrackDownload } from "./StoreTrackDownload";
+import { cn } from "@/lib/utils";
 
 type StoreProductDetailProps = {
   product: StoreProduct;
@@ -19,6 +26,37 @@ const formatLabels: Record<StoreProduct["format"], string> = {
   digital: "DIGITAL",
   merchandise: "MERCHANDISE",
 };
+
+function AddProductToBasketButton({ product }: { product: StoreProduct }) {
+  const { toggleItem, hasItem } = useCart();
+  const cartId = productCartItemId(product.id);
+  const inBasket = hasItem(cartId);
+
+  return (
+    <button
+      type="button"
+      className={cn(
+        "store-product-detail__button",
+        inBasket && "store-product-detail__button--in-basket"
+      )}
+      onClick={() =>
+        toggleItem({
+          id: cartId,
+          kind: "product",
+          productId: product.id,
+          title: product.title,
+          subtitle: product.artist,
+          price: product.price || parsePriceLabel(product.priceLabel),
+          priceLabel: product.priceLabel,
+          image: product.image,
+          href: getStoreProductPath(product.id),
+        })
+      }
+    >
+      {inBasket ? "IN BASKET" : "ADD TO BASKET"}
+    </button>
+  );
+}
 
 export function StoreProductDetail({ product, release }: StoreProductDetailProps) {
   const hasDownloadFormats = Boolean(product.downloadFormats?.length);
@@ -100,6 +138,8 @@ export function StoreProductDetail({ product, release }: StoreProductDetailProps
           </div>
         ) : showTrackDownload && product.downloadFormats ? (
           <StoreTrackDownload
+            productId={product.id}
+            productImage={product.image}
             release={release}
             downloadFormats={product.downloadFormats}
             selectedFormat={selectedFormat}
@@ -111,18 +151,14 @@ export function StoreProductDetail({ product, release }: StoreProductDetailProps
               {product.downloadFormats.find((o) => o.format === selectedFormat)
                 ?.priceLabel ?? product.priceLabel}
             </p>
-            <button type="button" className="store-product-detail__button">
-              ADD TO CART
-            </button>
+            <AddProductToBasketButton product={product} />
           </div>
         ) : (
           <div className="store-product-detail__fallback-buy">
             <p className="store-product-detail__price font-[family-name:var(--font-mono)]">
               {product.priceLabel}
             </p>
-            <button type="button" className="store-product-detail__button">
-              ADD TO CART
-            </button>
+            <AddProductToBasketButton product={product} />
           </div>
         )}
       </div>

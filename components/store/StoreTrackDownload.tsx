@@ -1,23 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useCart } from "@/components/cart/CartProvider";
+import {
+  parsePriceLabel,
+  releaseCartItemId,
+  trackCartItemId,
+} from "@/lib/cart";
 import { getTrackPreviewUrl, type Release } from "@/lib/releases";
 import type { DigitalDownloadFormat, StoreDownloadOption } from "@/lib/store";
-import { getTrackPriceLabel } from "@/lib/store";
+import { getStoreProductPath, getTrackPriceLabel } from "@/lib/store";
 import { StoreFormatTabs } from "./StoreFormatTabs";
 import { StoreMatrixWaveform, type MatrixRainVariant } from "./StoreMatrixWaveform";
 import { cn } from "@/lib/utils";
 
 type StoreTrackDownloadProps = {
+  productId: string;
+  productImage: string;
   release: Release;
   downloadFormats: StoreDownloadOption[];
   selectedFormat: DigitalDownloadFormat;
   onFormatChange: (format: DigitalDownloadFormat) => void;
 };
-
-function trackCartKey(trackNumber: string, format: DigitalDownloadFormat): string {
-  return `${trackNumber}-${format}`;
-}
 
 const matrixWaveformVariants: Partial<Record<string, MatrixRainVariant>> = {
   "sc-005": "matrix",
@@ -25,16 +29,17 @@ const matrixWaveformVariants: Partial<Record<string, MatrixRainVariant>> = {
 };
 
 export function StoreTrackDownload({
+  productId,
+  productImage,
   release,
   downloadFormats,
   selectedFormat,
   onFormatChange,
 }: StoreTrackDownloadProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const { toggleItem, hasItem } = useCart();
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [cartTracks, setCartTracks] = useState<Set<string>>(new Set());
-  const [releaseInCart, setReleaseInCart] = useState(false);
   const [activePreviewSrc, setActivePreviewSrc] = useState<string | null>(null);
   const matrixRainVariant = matrixWaveformVariants[release.id];
   const showMatrixWaveform = Boolean(matrixRainVariant);
@@ -43,6 +48,9 @@ export function StoreTrackDownload({
     (option) => option.format === selectedFormat
   );
   const formatLabel = selectedFormat.toUpperCase();
+  const releaseItemId = releaseCartItemId(productId, selectedFormat);
+  const releaseInCart = hasItem(releaseItemId);
+  const productHref = getStoreProductPath(productId);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -66,7 +74,11 @@ export function StoreTrackDownload({
     };
   }, []);
 
-  const togglePreview = async (trackNumber: string, trackTitle: string, previewUrl?: string) => {
+  const togglePreview = async (
+    trackNumber: string,
+    trackTitle: string,
+    previewUrl?: string
+  ) => {
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -94,16 +106,36 @@ export function StoreTrackDownload({
     }
   };
 
-  const toggleTrackCart = (trackNumber: string) => {
-    const key = trackCartKey(trackNumber, selectedFormat);
-    setCartTracks((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
+  const toggleTrackCart = (trackNumber: string, trackTitle: string) => {
+    const priceLabel = getTrackPriceLabel(selectedFormat);
+    toggleItem({
+      id: trackCartItemId(productId, selectedFormat, trackNumber),
+      kind: "track",
+      productId,
+      title: trackTitle,
+      subtitle: release.artist,
+      format: selectedFormat,
+      trackNumber,
+      price: parsePriceLabel(priceLabel),
+      priceLabel,
+      image: productImage,
+      href: productHref,
+    });
+  };
+
+  const toggleReleaseCart = () => {
+    if (!selectedReleaseOption) return;
+    toggleItem({
+      id: releaseItemId,
+      kind: "release",
+      productId,
+      title: release.title,
+      subtitle: release.artist,
+      format: selectedFormat,
+      price: parsePriceLabel(selectedReleaseOption.priceLabel),
+      priceLabel: selectedReleaseOption.priceLabel,
+      image: productImage,
+      href: productHref,
     });
   };
 
@@ -136,8 +168,12 @@ export function StoreTrackDownload({
 
       <ol className="store-track-download__list">
         {release.tracklist.map((track, index) => {
-          const cartKey = trackCartKey(track.number, selectedFormat);
-          const inCart = cartTracks.has(cartKey);
+          const cartKey = trackCartItemId(
+            productId,
+            selectedFormat,
+            track.number
+          );
+          const inCart = hasItem(cartKey);
           const isPlaying = playingTrack === track.number;
 
           return (
@@ -145,7 +181,9 @@ export function StoreTrackDownload({
               key={track.number}
               className={cn(
                 "store-track-download__row",
-                showMatrixWaveform && isPlaying && "store-track-download__row--matrix"
+                showMatrixWaveform &&
+                  isPlaying &&
+                  "store-track-download__row--matrix"
               )}
             >
               <button
@@ -193,10 +231,10 @@ export function StoreTrackDownload({
                   "store-track-download__buy font-[family-name:var(--font-mono)]",
                   inCart && "store-track-download__buy--in-cart"
                 )}
-                onClick={() => toggleTrackCart(track.number)}
+                onClick={() => toggleTrackCart(track.number, track.title)}
               >
                 {inCart
-                  ? "IN CART"
+                  ? "IN BASKET"
                   : `${formatLabel} TRACK ${getTrackPriceLabel(selectedFormat)}`}
               </button>
             </li>
@@ -217,7 +255,7 @@ export function StoreTrackDownload({
             "store-track-download__basket font-[family-name:var(--font-mono)]",
             releaseInCart && "store-track-download__basket--in-cart"
           )}
-          onClick={() => setReleaseInCart((value) => !value)}
+          onClick={toggleReleaseCart}
         >
           {releaseInCart ? "IN BASKET" : "ADD TO BASKET"}
         </button>

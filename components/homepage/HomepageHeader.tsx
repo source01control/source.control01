@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { homepageNav } from "@/lib/homepage";
 import { useHeaderScroll } from "@/lib/use-header-scroll";
 import { SiteLogo } from "@/components/SiteLogo";
+import { BasketLink } from "@/components/cart/BasketLink";
 import { cn } from "@/lib/utils";
 
 export function HomepageHeader() {
@@ -23,37 +24,40 @@ export function HomepageHeader() {
         <div className="flex w-full items-center justify-between px-4 sm:px-6 lg:px-8 xl:px-10 h-20 sm:h-24">
           <SiteLogo />
 
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            className="group flex items-center gap-3 sm:gap-4 py-2"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-          >
-            <span className="font-[family-name:var(--font-mono)] text-[13px] sm:text-[15px] tracking-[0.32em] uppercase text-white/80 transition-colors duration-300 group-hover:text-white">
-              MENU
-            </span>
-            <span className="flex flex-col gap-2 sm:gap-2.5" aria-hidden="true">
-              <span
-                className={cn(
-                  "block h-px w-10 sm:w-12 bg-white transition-all duration-300 origin-center",
-                  menuOpen && "translate-y-[10px] rotate-45"
-                )}
-              />
-              <span
-                className={cn(
-                  "block h-px w-10 sm:w-12 bg-white/50 transition-all duration-300",
-                  menuOpen && "opacity-0"
-                )}
-              />
-              <span
-                className={cn(
-                  "block h-px w-10 sm:w-12 bg-white transition-all duration-300 origin-center",
-                  menuOpen && "-translate-y-[10px] -rotate-45"
-                )}
-              />
-            </span>
-          </button>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <BasketLink />
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="group flex items-center gap-3 sm:gap-4 py-2"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+            >
+              <span className="font-[family-name:var(--font-mono)] text-[13px] sm:text-[15px] tracking-[0.32em] uppercase text-white/80 transition-colors duration-300 group-hover:text-white">
+                MENU
+              </span>
+              <span className="flex flex-col gap-2 sm:gap-2.5" aria-hidden="true">
+                <span
+                  className={cn(
+                    "block h-px w-10 sm:w-12 bg-white transition-all duration-300 origin-center",
+                    menuOpen && "translate-y-[10px] rotate-45"
+                  )}
+                />
+                <span
+                  className={cn(
+                    "block h-px w-10 sm:w-12 bg-white/50 transition-all duration-300",
+                    menuOpen && "opacity-0"
+                  )}
+                />
+                <span
+                  className={cn(
+                    "block h-px w-10 sm:w-12 bg-white transition-all duration-300 origin-center",
+                    menuOpen && "-translate-y-[10px] -rotate-45"
+                  )}
+                />
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 

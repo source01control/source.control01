@@ -1,4 +1,3 @@
-import { merchandise } from "@/lib/data";
 import {
   getReleaseBackgroundImage,
   releases,
@@ -52,34 +51,34 @@ export const digitalDownloadFormats: StoreDownloadOption[] = [
 
 const releaseDownloadFormats: Record<string, StoreDownloadOption[]> = {
   "sc-003": [
-    { format: "mp3", label: "MP3", priceLabel: "£2.50" },
-    { format: "flac", label: "FLAC", priceLabel: "£3.00" },
-    { format: "wav", label: "WAV", priceLabel: "£3.50" },
+    { format: "mp3", label: "MP3", priceLabel: "£2.75" },
+    { format: "flac", label: "FLAC", priceLabel: "£2.75" },
+    { format: "wav", label: "WAV", priceLabel: "£2.75" },
   ],
   "sc-001": [
-    { format: "mp3", label: "MP3", priceLabel: "£3.50" },
+    { format: "mp3", label: "MP3", priceLabel: "£4.00" },
     { format: "flac", label: "FLAC", priceLabel: "£4.00" },
-    { format: "wav", label: "WAV", priceLabel: "£4.50" },
+    { format: "wav", label: "WAV", priceLabel: "£4.00" },
   ],
   "sc-002": [
     { format: "mp3", label: "MP3", priceLabel: "£4.50" },
-    { format: "flac", label: "FLAC", priceLabel: "£5.00" },
-    { format: "wav", label: "WAV", priceLabel: "£5.50" },
+    { format: "flac", label: "FLAC", priceLabel: "£4.50" },
+    { format: "wav", label: "WAV", priceLabel: "£4.50" },
   ],
   "sc-004": [
     { format: "mp3", label: "MP3", priceLabel: "£4.50" },
-    { format: "flac", label: "FLAC", priceLabel: "£5.00" },
-    { format: "wav", label: "WAV", priceLabel: "£5.50" },
+    { format: "flac", label: "FLAC", priceLabel: "£4.50" },
+    { format: "wav", label: "WAV", priceLabel: "£4.50" },
   ],
   "sc-005": [
-    { format: "mp3", label: "MP3", priceLabel: "£3.50" },
+    { format: "mp3", label: "MP3", priceLabel: "£4.00" },
     { format: "flac", label: "FLAC", priceLabel: "£4.00" },
-    { format: "wav", label: "WAV", priceLabel: "£4.50" },
+    { format: "wav", label: "WAV", priceLabel: "£4.00" },
   ],
   "sc-006": [
     { format: "mp3", label: "MP3", priceLabel: "£4.50" },
-    { format: "flac", label: "FLAC", priceLabel: "£5.00" },
-    { format: "wav", label: "WAV", priceLabel: "£5.50" },
+    { format: "flac", label: "FLAC", priceLabel: "£4.50" },
+    { format: "wav", label: "WAV", priceLabel: "£4.50" },
   ],
 };
 
@@ -91,9 +90,9 @@ export const digitalTrackPrices: Record<
   DigitalDownloadFormat,
   { price: number; priceLabel: string }
 > = {
-  mp3: { price: 1.75, priceLabel: "£1.75" },
+  mp3: { price: 2, priceLabel: "£2.00" },
   flac: { price: 2, priceLabel: "£2.00" },
-  wav: { price: 2.25, priceLabel: "£2.25" },
+  wav: { price: 2, priceLabel: "£2.00" },
 };
 
 export function getTrackPriceLabel(format: DigitalDownloadFormat): string {
@@ -176,19 +175,6 @@ const releaseProducts: StoreProduct[] = releases.flatMap((release) => {
 ];
 });
 
-const merchProducts: StoreProduct[] = merchandise.map((item) => ({
-  id: item.id,
-  category: "merchandise" as const,
-  format: "merchandise" as const,
-  title: item.name.toUpperCase(),
-  artist: item.category.toUpperCase(),
-  price: Number.parseFloat(item.price.replace(/[^\d.]/g, "")) || 0,
-  priceLabel: item.price,
-  image: item.image,
-  alt: item.name,
-  releaseDate: "2025-01-01",
-}));
-
 const bundleProduct: StoreProduct = {
   id: "bundle-starter",
   category: "bundles",
@@ -220,7 +206,6 @@ const samplePackProduct: StoreProduct = {
 
 export const storeProducts: StoreProduct[] = [
   ...releaseProducts,
-  ...merchProducts,
   bundleProduct,
   samplePackProduct,
 ];

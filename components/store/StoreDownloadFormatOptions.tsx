@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 type StoreDownloadFormatOptionsProps = {
   options: StoreDownloadOption[];
   selected?: DigitalDownloadFormat;
+  activeFormats?: DigitalDownloadFormat[];
   onSelect?: (format: DigitalDownloadFormat) => void;
   variant?: "overlay" | "detail";
 };
@@ -13,6 +14,7 @@ type StoreDownloadFormatOptionsProps = {
 export function StoreDownloadFormatOptions({
   options,
   selected,
+  activeFormats,
   onSelect,
   variant = "detail",
 }: StoreDownloadFormatOptionsProps) {
@@ -24,7 +26,9 @@ export function StoreDownloadFormatOptions({
       )}
     >
       {options.map((option) => {
-        const isSelected = selected === option.format;
+        const isSelected =
+          selected === option.format ||
+          Boolean(activeFormats?.includes(option.format));
 
         return (
           <li key={option.format}>
@@ -41,7 +45,7 @@ export function StoreDownloadFormatOptions({
                 }
                 onSelect?.(option.format);
               }}
-              aria-pressed={variant === "detail" ? isSelected : undefined}
+              aria-pressed={isSelected ? true : undefined}
             >
               <span>{option.label} Release</span>
               <span>{option.priceLabel}</span>

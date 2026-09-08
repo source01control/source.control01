@@ -3,7 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { getStoreProductPath, type StoreProduct } from "@/lib/store";
+import { useCart } from "@/components/cart/CartProvider";
+import {
+  parsePriceLabel,
+  productCartItemId,
+  releaseCartItemId,
+} from "@/lib/cart";
+import {
+  getStoreProductPath,
+  type DigitalDownloadFormat,
+  type StoreProduct,
+} from "@/lib/store";
 import { StoreDownloadFormatOptions } from "./StoreDownloadFormatOptions";
 import { cn } from "@/lib/utils";
 
@@ -18,11 +28,14 @@ const formatLabels: Record<StoreProduct["format"], string> = {
 };
 
 export function StoreProductCard({ product }: StoreProductCardProps) {
+  const { toggleItem, hasItem } = useCart();
   const [overlayOpen, setOverlayOpen] = useState(false);
   const hasDownloadFormats =
     product.category === "digital" && Boolean(product.downloadFormats?.length);
 
   const isSamplePack = product.category === "sample-packs";
+  const cartId = productCartItemId(product.id);
+  const inBasket = hasItem(cartId);
 
   const formatLabel =
     product.category === "bundles"
@@ -35,6 +48,44 @@ export function StoreProductCard({ product }: StoreProductCardProps) {
     if (!hasDownloadFormats) return;
     setOverlayOpen((open) => !open);
   };
+
+  const handleAddProduct = () => {
+    toggleItem({
+      id: cartId,
+      kind: "product",
+      productId: product.id,
+      title: product.title,
+      subtitle: product.artist,
+      price: product.price || parsePriceLabel(product.priceLabel),
+      priceLabel: product.priceLabel,
+      image: product.image,
+      href: getStoreProductPath(product.id),
+    });
+  };
+
+  const handleAddReleaseFormat = (format: DigitalDownloadFormat) => {
+    const option = product.downloadFormats?.find(
+      (entry) => entry.format === format
+    );
+    if (!option) return;
+
+    toggleItem({
+      id: releaseCartItemId(product.id, format),
+      kind: "release",
+      productId: product.id,
+      title: product.title,
+      subtitle: product.artist,
+      format,
+      price: parsePriceLabel(option.priceLabel),
+      priceLabel: option.priceLabel,
+      image: product.image,
+      href: getStoreProductPath(product.id),
+    });
+  };
+
+  const activeFormats = (product.downloadFormats ?? [])
+    .map((option) => option.format)
+    .filter((format) => hasItem(releaseCartItemId(product.id, format)));
 
   return (
     <article
@@ -86,6 +137,8 @@ export function StoreProductCard({ product }: StoreProductCardProps) {
             <StoreDownloadFormatOptions
               options={product.downloadFormats}
               variant="overlay"
+              activeFormats={activeFormats}
+              onSelect={handleAddReleaseFormat}
             />
             <Link
               href={getStoreProductPath(product.id)}
@@ -127,8 +180,15 @@ export function StoreProductCard({ product }: StoreProductCardProps) {
               <p className="store-product-card__price font-[family-name:var(--font-mono)]">
                 {product.priceLabel}
               </p>
-              <button type="button" className="store-product-card__button">
-                ADD TO CART
+              <button
+                type="button"
+                className={cn(
+                  "store-product-card__button",
+                  inBasket && "store-product-card__button--in-basket"
+                )}
+                onClick={handleAddProduct}
+              >
+                {inBasket ? "IN BASKET" : "ADD TO BASKET"}
               </button>
             </>
           )}

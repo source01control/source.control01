@@ -16,7 +16,7 @@ export function AboutHeroVisual({ className }: AboutHeroVisualProps) {
         alt=""
         fill
         priority
-        sizes="(max-width: 768px) 100vw, 460px"
+        sizes="(max-width: 900px) 100vw, 56rem"
         className="about-hero-glitch__image"
       />
       <span className="about-hero-glitch__slice about-hero-glitch__slice--a" />

@@ -109,34 +109,7 @@ export const mixes: Mix[] = [
   },
 ];
 
-export const merchandise: MerchItem[] = [
-  {
-    id: "merch-1",
-    name: "Logo Tee",
-    category: "Apparel",
-    price: "£45",
-    edition: "Limited 100",
-    image:
-      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900&q=80&auto=format&fit=crop",
-  },
-  {
-    id: "merch-2",
-    name: "Archive Hoodie",
-    category: "Apparel",
-    price: "£85",
-    edition: "Limited 50",
-    image:
-      "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=900&q=80&auto=format&fit=crop",
-  },
-  {
-    id: "merch-3",
-    name: "SC 001 Vinyl",
-    category: "Physical",
-    price: "£22",
-    image:
-      "https://images.unsplash.com/photo-1603048588665-79163a3091f8?w=900&q=80&auto=format&fit=crop",
-  },
-];
+export const merchandise: MerchItem[] = [];
 
 export const events: Event[] = [
   {

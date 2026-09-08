@@ -7,6 +7,7 @@ import {
   type StoreCategory,
   type StoreSort,
 } from "@/lib/store";
+import { StoreComingSoon } from "./StoreComingSoon";
 import { StoreProductCard } from "./StoreProductCard";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +67,9 @@ export function StoreCatalog() {
         </label>
       </div>
 
-      {products.length > 0 ? (
+      {category === "merchandise" ? (
+        <StoreComingSoon key="merchandise-coming-soon" />
+      ) : products.length > 0 ? (
         <section className="store-page__section" aria-label="Products">
           <div className="store-page__grid">
             {products.map((product) => (
