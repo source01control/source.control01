@@ -2,15 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { eventHref, events } from "@/lib/events";
 
-function getEventExcerpt(event: (typeof events)[number]): string {
-  if (event.about?.trim()) {
-    const first = event.about.trim().split(/\n\n/)[0] ?? "";
-    const sentence = first.match(/^[\s\S]*?[.!?]/)?.[0] ?? first;
-    return sentence.trim();
-  }
-  return "Live date from Source Control.";
-}
-
 export function EventsPage() {
   const [featured, ...rest] = events;
 
@@ -46,10 +37,6 @@ export function EventsPage() {
               <div className="field-notes-featured__copy">
                 <p className="field-notes-meta">{featured.date}</p>
                 <h3 className="field-notes-featured__title">{featured.title}</h3>
-                <p className="field-notes-featured__excerpt">
-                  {getEventExcerpt(featured)}
-                </p>
-                <p className="field-notes-featured__byline">Source Control</p>
               </div>
             </Link>
           </section>
@@ -81,9 +68,6 @@ export function EventsPage() {
                       <h3 className="field-notes-list-item__title">
                         {event.title}
                       </h3>
-                      <p className="field-notes-list-item__excerpt">
-                        {getEventExcerpt(event)}
-                      </p>
                     </div>
                   </Link>
                 </li>

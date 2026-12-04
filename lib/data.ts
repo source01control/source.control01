@@ -45,7 +45,7 @@ export const artists: Artist[] = [
     bio: "For Unkey, music has never been about following trends or recreating what has already been done. It has always been about evolution.\n\nEmerging from the UK's underground bass music scene, Unkey has spent years carving out a sound that exists somewhere between dark, cinematic dubstep, UK garage, techno and broken rhythms. While rooted in 140, his productions have never been confined by genre. Instead, they draw influence from wherever inspiration strikes, whether that's the tension of a film score, the hypnotic pulse of techno, the swing of UK garage or the haunting melodies of Middle Eastern music.\n\nThe result is a catalogue of music built less around formulas and more around atmosphere. Sinister vocal samples, vast soundscapes, heavy low end and carefully crafted tension have become defining characteristics of his productions, creating tracks that feel equally at home on powerful sound systems and in the headphones of late night listeners.\n\n\"The best underground music should make you feel slightly uncomfortable. If it raises a few eyebrows, I've probably done something right.\"\n\nAlthough music had always been part of his life, Unkey arrived at production later than many of his peers. Early experiments were driven more by curiosity than ambition, and progress was anything but immediate. Like many producers, the first few years were filled with frustration, self doubt and countless unfinished ideas. But persistence eventually revealed something far more valuable than technical ability, a distinctive voice.\n\nHis earliest work explored the darker edges of 130 BPM garage and broken beat, heavily inspired by the influential output of Keysound Recordings and the pioneering work of Dusk & Blackdown. Their support, alongside regular airplay on their radio shows, provided an early confidence boost and helped shape his understanding of underground music as a space for experimentation rather than conformity.\n\nAround the same time, Bristol became a second home. Nights at legendary events like Subloaded opened the door to dubstep's deeper, more atmospheric side, while friendships within the city's thriving scene helped accelerate his journey. One figure in particular, Koast of Durkle Disco, recognised Unkey's potential early on, offering opportunities through club nights and radio appearances that would prove instrumental in establishing him as an artist.\n\nThose experiences naturally led towards dubstep, although not in its most conventional form. Rather than embracing the aggressive, wobble driven formulas dominating the genre at the time, Unkey gravitated towards producers like Kahn, Neek and J:Kenzo, artists whose music prioritised mood, restraint and sound design over spectacle.\n\nThat philosophy continues to define his work today.\n\n\"I've never been interested in recreating what already exists. If I'm making music that sounds like everyone else's, I've probably lost interest already.\"\n\nAcross the years, releases on respected underground labels including Wheel & Deal, Artikal Music, Uprise Audio, Dungeon Beats and Durkle Disco have steadily established Unkey as one of the UK's distinctive voices within modern bass music. His productions have received support across BBC Radio 1, BBC Radio 1Xtra, BBC Radio 6 Music, Rinse FM, SWU FM, Subtle FM and numerous independent stations worldwide, alongside regular support from influential DJs including N Type, Spyro and J:Kenzo.\n\nCollaborations with artists such as Illaman, Slowie and Mono Code have further expanded his creative output, while multiple Number One releases on Juno Download stand as reminders of an era that helped define underground electronic music for an entire generation.\n\nBetween 2020 and 2025, Unkey also co ran Foto Sounds alongside Khanum, helping build a respected platform through carefully curated releases and events. When that chapter came to a natural conclusion, it wasn't an ending, it became the catalyst for something new.\n\nIn 2025, Source Control was born.\n\nMore than simply a record label, Source Control represents the philosophy that has guided Unkey's career from the very beginning: Continuous Evolution.\n\nIts name reflects both complete creative independence and a subtle nod to the world of technology and programming. Visually inspired by brutalism, cyberpunk and dystopian aesthetics, the label began life firmly rooted in dubstep but was never intended to stay there. Instead, Source Control exists as a constantly evolving platform where genres blur, tempos shift and experimentation is encouraged rather than restrained.\n\n\"Music should evolve in the same way technology evolves. Every release should push the system forward rather than repeat the last version.\"\n\nThat philosophy is reflected throughout the label's growing roster, which includes artists such as Mono Code, 0079 and Seattle based No Recall, all chosen not because they fit into a particular genre, but because they share a desire to explore where underground music can go next.\n\nAmong those relationships, Mono Code has become one of the closest collaborators. Together, the pair continue to develop the ongoing Tech series, a project built around the idea of continual transformation. Rather than producing traditional remixes, each release revisits previous material as a new evolutionary step, familiar ideas reconstructed into entirely different forms while retaining a shared identity.\n\nThe same mindset increasingly defines Unkey's own productions. While 140 remains the heartbeat of much of his work, recent material pushes confidently towards techno, drum & bass and hybrid club music without abandoning the dark atmospheres that first established his sound. The latest collaborative release, Source Shift, marked another significant step in that journey, signalling not a departure from dubstep, but an expansion beyond its traditional boundaries.\n\nToday, Unkey continues to refine a sound that refuses to stand still.\n\nWhether through future collaborations, international artists joining the Source Control roster or the label's ambitions to develop events of its own, the destination remains deliberately undefined. What matters is the movement itself.\n\nBecause for Unkey, evolution has never been a phase.\n\nIt's the entire point.",
     origin: "SOUTH LONDON",
     catalog: "SC_001",
-    image: { url: "/images/artists/unkey summer.webp", alt: "Unkey" },
+    image: { url: "/images/artists/unkey.webp", alt: "Unkey" },
   },
   {
     id: "mono-code",
@@ -157,6 +157,62 @@ export const spotifyTracks = [
 export const latestMix = mixes[0];
 
 export const journalPosts: JournalPost[] = [
+  {
+    id: "j-2",
+    slug: "mono-code-artist-qa",
+    title: "Artist Q&A: Mono Code",
+    excerpt: "We caught up with one of Cornwall’s finest",
+    category: "INTERVIEW",
+    publishedAt: "2025-07-17",
+    readTime: "3 MIN",
+    cover: {
+      url: "/images/journal/mono-code-artist-qa.jpg",
+      alt: "Artist Q&A with Mono Code",
+    },
+    body: [
+      "A quick fire Artist Q&A with Mono Code, Cornwall based producer and Source Control artist, covering roots, sound, hardware dreams and what’s coming next.",
+    ],
+    interview: [
+      {
+        question: "Who are you and where are you from?",
+        answer:
+          "Henry McEndoo from North Devon living in Cornwall for the past 5 years. I finished a degree last year at dBs in Plymouth studying Electronic Music Production.",
+      },
+      {
+        question: "What got you into dubstep?",
+        answer:
+          "I have been a fan of dubstep since I saw Caspa b2b Rusko at Reading festival about 17 years ago. I’d say Alix Perez / Shades stuff convinced me to start producing it a few years ago though.",
+      },
+      {
+        question: "Name one track that pulled you into the dark?",
+        answer:
+          "Prodigy - Breathe. I Got that single for christmas from my parents when I was 6.",
+      },
+      {
+        question: "Describe your sound..",
+        answer:
+          "A gritty and techy blend of minimal sounding bass with textured percussive elements, rooted in UK drum and bass & dubstep.",
+      },
+      {
+        question: "Hardware or software",
+        answer: "Hardware but I’m too poor so software.",
+      },
+      {
+        question: "One artist you’d summon for a collab?",
+        answer: "Hijinx",
+      },
+      {
+        question: "What does the underground mean to you?",
+        answer:
+          "Community, no ego and a love for niche electronic music that pushes a sound that mainstream platforms don’t understand. Also, saying “big ups” a lot.",
+      },
+      {
+        question: "What’s next?",
+        answer:
+          "“Blink of an Eye” EP this Friday which will be my first solo release on Source Control. Also, me and Unkey are working on our second collab EP, more info on that soon!",
+      },
+    ],
+  },
   {
     id: "j-1",
     slug: "warehouse-culture",
@@ -305,6 +361,7 @@ export const navLinks = [
   { href: "/events", label: "EVENTS" },
   { href: "/journal", label: "FIELD NOTES" },
   { href: "/store", label: "STORE" },
+  { href: "/visualiser", label: "VISUALISER" },
   { href: "/contact", label: "CONTACT" },
 ] as const;
 

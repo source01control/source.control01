@@ -27,13 +27,6 @@ const itemVariants = {
   },
 };
 
-function getEventExcerpt(about?: string): string {
-  if (!about?.trim()) return "Live date from Source Control.";
-  const first = about.trim().split(/\n\n/)[0] ?? "";
-  const sentence = first.match(/^[\s\S]*?[.!?]/)?.[0] ?? first;
-  return sentence.trim();
-}
-
 export function HomepageHero() {
   const note =
     journalPosts.find((post) => post.slug === "warehouse-culture") ??
@@ -58,7 +51,7 @@ export function HomepageHero() {
               height={768}
               priority
               className="home-hero__photo"
-              sizes="(max-width: 900px) 100vw, 56rem"
+              sizes="100vw"
             />
           </motion.div>
           <div className="home-hero__veil" />
@@ -130,7 +123,7 @@ export function HomepageHero() {
               imageAlt={event.alt}
               tag="EVENT"
               title={event.title}
-              excerpt={getEventExcerpt(event.about)}
+              excerpt="Dungeon Beats and Source Control joined forces for their first collaborative event in Poznań."
             />
           ) : null}
 

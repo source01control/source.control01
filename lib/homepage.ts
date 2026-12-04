@@ -5,6 +5,7 @@ export const homepageNav = [
   { label: "Events", href: "/events" },
   { label: "Field Notes", href: "/journal" },
   { label: "Store", href: "/store" },
+  { label: "Visualiser", href: "/visualiser" },
   { label: "Mixes", href: "#mixes" },
 ] as const;
 

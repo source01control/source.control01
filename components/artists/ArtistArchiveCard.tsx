@@ -35,7 +35,10 @@ export function ArtistArchiveCard({ artist, index }: ArtistArchiveCardProps) {
               alt={artist.image.alt}
               fill
               priority={index < 3}
-              className="release-archive-img object-cover"
+              className={cn(
+                "release-archive-img object-cover",
+                artist.slug === "unkey" && "object-[center_28%]"
+              )}
               sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
             />
           ) : null}

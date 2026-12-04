@@ -14,7 +14,7 @@ const SUBJECTS = [
 type Status = "idle" | "submitting" | "success" | "error";
 
 const fieldClassName =
-  "w-full bg-[#0a0a0a] border border-white/20 px-4 py-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] text-white outline-none focus:border-white/50 transition-colors placeholder:text-white/65";
+  "w-full bg-white/5 px-4 py-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] text-white outline-none transition-colors placeholder:text-white/65 focus:bg-white/8";
 
 const labelClassName =
   "block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.3em] text-white/85 mb-2";
@@ -115,7 +115,7 @@ export function ContactForm() {
             required
             defaultValue=""
             disabled={status === "submitting"}
-            className={`${fieldClassName} focus:border-white/50`}
+            className={fieldClassName}
           >
             <option value="" disabled>
               SELECT SUBJECT

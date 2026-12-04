@@ -71,7 +71,7 @@ export function HomepageHeader() {
             className="fixed inset-0 z-[140] bg-black"
           >
             <nav
-              className="box-border flex h-full flex-col justify-center gap-6 overflow-y-auto px-8 pt-28 pb-12 sm:pt-32"
+              className="box-border flex h-full w-full max-w-full flex-col justify-center gap-5 overflow-x-hidden overflow-y-auto px-6 sm:px-8 pt-28 pb-12 sm:pt-32"
               aria-label="Primary"
             >
               {homepageNav.map((item, i) => (
@@ -80,11 +80,12 @@ export function HomepageHeader() {
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.05 + i * 0.05, duration: 0.4 }}
+                  className="min-w-0"
                 >
                   <Link
                     href={item.href}
                     onClick={() => setMenuOpen(false)}
-                    className="font-[family-name:var(--font-display)] text-5xl sm:text-6xl tracking-[0.06em] uppercase text-white/80 hover:text-white transition-colors"
+                    className="block max-w-full font-[family-name:var(--font-display)] text-[clamp(2.4rem,8vw,3.75rem)] tracking-[0.06em] uppercase text-white/80 hover:text-white transition-colors"
                   >
                     {item.label.toUpperCase()}
                   </Link>

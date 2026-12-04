@@ -79,9 +79,9 @@ export function Header() {
           >
             <div className="absolute inset-0 bg-gradient-to-br from-[#0a0a0a] via-black to-[#0d1117] opacity-90" />
 
-            <div className="relative flex-1 overflow-y-auto">
-              <div className="flex min-h-full flex-col justify-center home-shell w-full px-5 sm:px-8 lg:px-10 pt-28 pb-12 sm:pt-32">
-              <ul className="space-y-2 sm:space-y-4">
+            <div className="relative flex-1 overflow-x-hidden overflow-y-auto">
+              <div className="flex min-h-full w-full max-w-full flex-col justify-center px-5 sm:px-8 lg:px-10 pt-28 pb-12 sm:pt-32">
+              <ul className="w-full max-w-full space-y-2 sm:space-y-4">
                 {navLinks.map((link, i) => (
                   <motion.li
                     key={link.href}
@@ -89,13 +89,14 @@ export function Header() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -20 }}
                     transition={{ delay: 0.05 + i * 0.06, duration: 0.5 }}
+                    className="min-w-0"
                   >
                     <Link
                       href={link.href}
                       onClick={() => setMenuOpen(false)}
-                      className="group block font-[family-name:var(--font-display)] text-[clamp(3rem,12vw,8rem)] leading-[0.85] tracking-[0.04em] text-white/70 hover:text-white transition-colors duration-300"
+                      className="group block max-w-full font-[family-name:var(--font-display)] text-[clamp(2.5rem,10vw,6.5rem)] leading-[0.85] tracking-[0.04em] text-white/70 hover:text-white transition-colors duration-300"
                     >
-                      <span className="inline-block group-hover:translate-x-2 transition-transform duration-300">
+                      <span className="inline-block max-w-full group-hover:translate-x-2 transition-transform duration-300">
                         {link.label}
                       </span>
                     </Link>

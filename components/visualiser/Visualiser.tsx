@@ -1,0 +1,606 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { findDrop, getAudioContext, loadAudioFile, sampleAudio, type AudioAnalysis } from "./audio";
+import { createClock, formatTime, useClockTime, type Clock } from "./clock";
+import { Segmented } from "./controls";
+import { canExportMp4, exportVideo } from "./exporter";
+import { createLayer } from "./layers";
+import { LeftPanel } from "./LeftPanel";
+import { buildPresetEffects, PRESETS, type Preset } from "./presets";
+import { Renderer, resolveFontFamilies, type Artwork, type Assets, type FontFamilies } from "./renderer";
+import { RightPanel } from "./RightPanel";
+import { Timeline } from "./Timeline";
+import { ASPECT_SIZES, type AspectRatio, type ImageLayer, type Project, type Selection } from "./types";
+import styles from "./visualiser.module.css";
+
+const PREVIEW_SCALE = 0.5;
+
+type ExportState =
+  | { status: "idle" }
+  | { status: "recording"; progress: number }
+  | { status: "done"; url: string; fileName: string; extension: string }
+  | { status: "error"; message: string };
+
+function createInitialProject(): Project {
+  return {
+    name: "Untitled promo",
+    aspect: "9:16",
+    duration: 15,
+    audioStart: 0,
+    background: "black",
+    layers: [],
+    frameEffects: [],
+    presetId: null,
+    text: {
+      enabled: false,
+      title: "",
+      subtitle: "",
+      font: "display",
+      position: "bottom",
+      size: 13,
+      animation: "fade",
+      start: 0.5,
+      end: 14.5,
+    },
+  };
+}
+
+async function loadImage(src: string, name: string): Promise<Artwork> {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return { source: image, width: image.naturalWidth, height: image.naturalHeight, name };
+}
+
+function slugify(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "promo";
+}
+
+function stripExtension(name: string) {
+  return name.replace(/\.[^.]+$/, "");
+}
+
+let assetCounter = 0;
+
+export function Visualiser() {
+  const [project, setProject] = useState<Project>(createInitialProject);
+  const [assets, setAssets] = useState<Assets>({});
+  const [selection, setSelection] = useState<Selection>({ kind: "frame" });
+  const [audio, setAudio] = useState<AudioAnalysis | null>(null);
+  const [audioStatus, setAudioStatus] = useState<string | null>(null);
+  const [fonts, setFonts] = useState<FontFamilies | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
+  const [mp4, setMp4] = useState(true);
+  const clock = useMemo(() => createClock(), []);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const beatLightRef = useRef<HTMLSpanElement>(null);
+  const exportAbort = useRef<AbortController | null>(null);
+  const dirty = useRef(true);
+  const live = useRef({ project, assets, audio, fonts, playing, selection });
+  live.current = { project, assets, audio, fonts, playing, selection };
+
+  const playback = useRef<{ source: AudioBufferSourceNode | null; startedAt: number; usesAudio: boolean }>({
+    source: null,
+    startedAt: 0,
+    usesAudio: false,
+  });
+
+  const update = useCallback((patch: Partial<Project> | ((p: Project) => Partial<Project>)) => {
+    setProject((p) => ({ ...p, ...(typeof patch === "function" ? patch(p) : patch) }));
+  }, []);
+
+  const updateLayer = useCallback(
+    (id: string, patch: Partial<ImageLayer>) =>
+      update((p) => ({ layers: p.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) })),
+    [update],
+  );
+
+  useEffect(() => {
+    dirty.current = true;
+  }, [project, assets, audio, fonts, selection]);
+
+  useEffect(() => {
+    setMp4(canExportMp4());
+    let cancelled = false;
+    Promise.all([
+      document.fonts.load('40px "White Rabbit Visualiser"').catch(() => null),
+      document.fonts.ready,
+    ]).then(() => {
+      if (cancelled) return;
+      setFonts(resolveFontFamilies());
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const stopSource = () => {
+    const { source } = playback.current;
+    if (source) {
+      source.onended = null;
+      try {
+        source.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    playback.current.source = null;
+  };
+
+  const startPlayback = useCallback(
+    (from: number) => {
+      stopSource();
+      const { audio: track, project: p } = live.current;
+      const offset = Math.max(0, Math.min(from, p.duration - 0.01));
+      if (track) {
+        const ac = getAudioContext();
+        void ac.resume();
+        const source = ac.createBufferSource();
+        source.buffer = track.buffer;
+        source.connect(ac.destination);
+        source.start(0, p.audioStart + offset, p.duration - offset);
+        playback.current = { source, startedAt: ac.currentTime - offset, usesAudio: true };
+      } else {
+        playback.current = { source: null, startedAt: performance.now() / 1000 - offset, usesAudio: false };
+      }
+      clock.set(offset);
+    },
+    [clock],
+  );
+
+  const play = useCallback(() => {
+    startPlayback(clock.get() >= live.current.project.duration - 0.05 ? 0 : clock.get());
+    setPlaying(true);
+  }, [clock, startPlayback]);
+
+  const pause = useCallback(() => {
+    stopSource();
+    setPlaying(false);
+  }, []);
+
+  const seek = useCallback(
+    (time: number) => {
+      const t = Math.max(0, Math.min(time, live.current.project.duration - 0.01));
+      clock.set(t);
+      dirty.current = true;
+      if (live.current.playing) startPlayback(t);
+    },
+    [clock, startPlayback],
+  );
+
+  useEffect(() => {
+    if (clock.get() > project.duration) clock.set(0);
+    if (live.current.playing) startPlayback(clock.get());
+  }, [project.audioStart, project.duration, audio, clock, startPlayback]);
+
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      const { project: p, assets: images, audio: track, fonts: families, playing: isPlaying } = live.current;
+      if (isPlaying) {
+        const now = playback.current.usesAudio ? getAudioContext().currentTime : performance.now() / 1000;
+        let t = now - playback.current.startedAt;
+        if (t >= p.duration) {
+          startPlayback(0);
+          t = 0;
+        }
+        clock.set(t);
+        dirty.current = true;
+      }
+      const canvas = canvasRef.current;
+      if (dirty.current && canvas && families) {
+        const frame = sampleAudio(track, p.audioStart + clock.get());
+        rendererFor(canvas).render(p, images, families, clock.get(), frame);
+        if (beatLightRef.current) beatLightRef.current.style.opacity = String(0.15 + frame.beat * 0.85);
+        dirty.current = false;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const onResize = () => {
+      dirty.current = true;
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      stopSource();
+    };
+  }, [clock, startPlayback]);
+
+  const addImages = useCallback(
+    async (files: File[]) => {
+      const images = files.filter((file) => file.type.startsWith("image/"));
+      const file = images[0];
+      if (!file) return;
+
+      const url = URL.createObjectURL(file);
+      let loaded: { id: string; art: Artwork } | null = null;
+      try {
+        assetCounter += 1;
+        loaded = { id: `asset-${Date.now().toString(36)}-${assetCounter}`, art: await loadImage(url, file.name) };
+      } catch {
+        URL.revokeObjectURL(url);
+      }
+
+      if (!loaded) {
+        if (images.length) alert("That image couldn't be opened. Try a PNG, JPG or WEBP.");
+        return;
+      }
+
+      const { id: newAssetId, art: newArt } = loaded;
+      const { project: p, assets: currentAssets } = live.current;
+      const currentLayer = p.layers[p.layers.length - 1];
+      if (currentLayer) {
+        const oldAssetId = currentLayer.assetId;
+        const oldArt = currentAssets[oldAssetId];
+        update({
+          layers: [
+            {
+              ...currentLayer,
+              assetId: newAssetId,
+              name: stripExtension(newArt.name),
+              fit: "contain",
+              x: 50,
+              y: 50,
+              scale: 100,
+              rotation: 0,
+              opacity: 100,
+              blend: "normal",
+              start: 0,
+              end: p.duration,
+            },
+          ],
+        });
+        setAssets((current) => {
+          const next = { ...current, [newAssetId]: newArt };
+          delete next[oldAssetId];
+          return next;
+        });
+        if (oldArt?.source.src.startsWith("blob:")) URL.revokeObjectURL(oldArt.source.src);
+        setSelection({ kind: "layer", id: currentLayer.id });
+      } else {
+        const layer = createLayer(newAssetId, stripExtension(newArt.name), p.duration, { scale: 100 });
+        update({ layers: [layer] });
+        setAssets((current) => ({ ...current, [newAssetId]: newArt }));
+        setSelection({ kind: "layer", id: layer.id });
+      }
+    },
+    [update],
+  );
+
+  const handleAudioFile = useCallback(
+    async (file: File) => {
+      pause();
+      setAudioStatus(`Analysing ${file.name}…`);
+      try {
+        const analysis = await loadAudioFile(file);
+        setAudio(analysis);
+        update((p) => ({ audioStart: findDrop(analysis, Math.min(p.duration, analysis.duration)) }));
+        clock.set(0);
+        setAudioStatus(null);
+      } catch {
+        setAudioStatus("That file couldn't be read. Try an MP3 or WAV.");
+      }
+    },
+    [clock, pause, update],
+  );
+
+  const handleFiles = (files: FileList | null) => {
+    const list = Array.from(files ?? []);
+    const images = list.filter((file) => file.type.startsWith("image/"));
+    const track = list.find((file) => file.type.startsWith("audio/") || /\.(mp3|wav|aiff?|m4a|flac|ogg)$/i.test(file.name));
+    if (images.length) void addImages(images);
+    if (track) void handleAudioFile(track);
+  };
+
+  const applyPreset = (preset: Preset) => {
+    const target =
+      selection.kind === "layer" ? project.layers.find((l) => l.id === selection.id) : project.layers[project.layers.length - 1];
+    if (!target) return;
+    const { layer, frame } = buildPresetEffects(preset);
+    update((p) => ({
+      presetId: preset.id,
+      frameEffects: frame,
+      layers: p.layers.map((l) => (l.id === target.id ? { ...l, effects: layer } : l)),
+    }));
+    setSelection({ kind: "layer", id: target.id });
+  };
+
+  // Dragging in the preview moves the selected layer; a click without movement plays or pauses.
+  const onStagePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const layer = selection.kind === "layer" ? project.layers.find((l) => l.id === selection.id) : undefined;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const origin = layer ? { x: layer.x, y: layer.y } : null;
+    const rect = canvas.getBoundingClientRect();
+    let moved = false;
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const onMove = (move: PointerEvent) => {
+      const dx = move.clientX - startX;
+      const dy = move.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      if (layer && origin) {
+        updateLayer(layer.id, {
+          x: Math.round((origin.x + (dx / rect.width) * 100) * 10) / 10,
+          y: Math.round((origin.y + (dy / rect.height) * 100) * 10) / 10,
+        });
+      }
+    };
+    const onUp = () => {
+      target.removeEventListener("pointermove", onMove);
+      target.removeEventListener("pointerup", onUp);
+      if (!moved) {
+        if (live.current.playing) pause();
+        else play();
+      }
+    };
+    target.addEventListener("pointermove", onMove);
+    target.addEventListener("pointerup", onUp);
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "Space") return;
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(target.tagName)) return;
+      event.preventDefault();
+      if (live.current.playing) pause();
+      else play();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pause, play]);
+
+  const startExport = async () => {
+    if (!fonts) return;
+    pause();
+    const controller = new AbortController();
+    exportAbort.current = controller;
+    setExportState({ status: "recording", progress: 0 });
+    let lastPercent = -1;
+    try {
+      const result = await exportVideo({
+        project,
+        assets,
+        fonts,
+        audio,
+        signal: controller.signal,
+        onProgress: (fraction) => {
+          const percent = Math.floor(fraction * 100);
+          if (percent !== lastPercent) {
+            lastPercent = percent;
+            setExportState({ status: "recording", progress: fraction });
+          }
+        },
+      });
+      if (!result) {
+        setExportState({ status: "idle" });
+        return;
+      }
+      const url = URL.createObjectURL(result.blob);
+      const fileName = `${slugify(project.name)}-${project.aspect.replace(":", "x")}.${result.extension}`;
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      link.click();
+      setExportState({ status: "done", url, fileName, extension: result.extension });
+    } catch (error) {
+      setExportState({ status: "error", message: error instanceof Error ? error.message : "Export failed." });
+    }
+  };
+
+  const closeExport = () => {
+    if (exportState.status === "done") URL.revokeObjectURL(exportState.url);
+    setExportState({ status: "idle" });
+  };
+
+  const size = ASPECT_SIZES[project.aspect];
+
+  return (
+    <div
+      className={styles.root}
+      data-lenis-prevent
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        handleFiles(event.dataTransfer.files);
+      }}
+    >
+      <div className={styles.mobileNotice}>
+        <BrandMark />
+        <p>The visualiser is built for desktop. Open this page on a laptop or desktop browser to make your promo.</p>
+        <Link href="/" className={styles.textButton}>
+          Back to Source Control
+        </Link>
+      </div>
+
+      <div className={styles.editor}>
+        <header className={styles.topBar}>
+          <Link href="/" className={styles.brandLink} title="Back to Source Control">
+            <BrandMark />
+          </Link>
+          <span className={styles.divider}>/</span>
+          <input
+            className={styles.projectName}
+            value={project.name}
+            onChange={(event) => update({ name: event.target.value })}
+            aria-label="Project name"
+          />
+          <div className={styles.topBarSpacer} />
+          <Segmented<AspectRatio>
+            value={project.aspect}
+            options={(Object.keys(ASPECT_SIZES) as AspectRatio[]).map((value) => ({ value, label: value }))}
+            onChange={(aspect) => update({ aspect })}
+          />
+          <span className={styles.aspectLabel}>{size.label}</span>
+          <button type="button" className={styles.exportButton} onClick={startExport} disabled={!fonts || exportState.status === "recording"}>
+            Export {mp4 ? "MP4" : "video"}
+          </button>
+        </header>
+
+        <LeftPanel
+          project={project}
+          update={update}
+          assets={assets}
+          fonts={fonts}
+          audio={audio}
+          audioStatus={audioStatus}
+          selection={selection}
+          onSelect={setSelection}
+          onAddImages={addImages}
+          onAudioFile={handleAudioFile}
+          onApplyPreset={applyPreset}
+          updateLayer={updateLayer}
+        />
+
+        <main className={styles.stageColumn}>
+          <div className={styles.stage}>
+            <canvas
+              ref={canvasRef}
+              width={size.width * PREVIEW_SCALE}
+              height={size.height * PREVIEW_SCALE}
+              className={styles.previewCanvas}
+              onPointerDown={onStagePointerDown}
+            />
+          </div>
+          <div className={styles.transport}>
+            <button type="button" className={styles.playButton} onClick={() => (playing ? pause() : play())} title="Play / pause (space)">
+              {playing ? (
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                  <rect x="2" y="1" width="3" height="10" fill="currentColor" />
+                  <rect x="7" y="1" width="3" height="10" fill="currentColor" />
+                </svg>
+              ) : (
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                  <path d="M3 1 L11 6 L3 11 Z" fill="currentColor" />
+                </svg>
+              )}
+            </button>
+            <Timecode clock={clock} duration={project.duration} />
+            <div className={styles.topBarSpacer} />
+            <span className={styles.fieldLabel}>{audio?.bpm ? `~${audio.bpm} BPM` : audio ? "Beat" : "Test beat"}</span>
+            <span ref={beatLightRef} className={styles.beatLight} />
+          </div>
+        </main>
+
+        <RightPanel
+          project={project}
+          selection={selection}
+          onSelect={setSelection}
+          updateLayer={updateLayer}
+          onFrameEffectsChange={(frameEffects) => update({ frameEffects })}
+        />
+
+        <Timeline
+          project={project}
+          update={update}
+          updateLayer={updateLayer}
+          selection={selection}
+          onSelect={setSelection}
+          audio={audio}
+          clock={clock}
+          onSeek={seek}
+          onFindDrop={() => audio && update({ audioStart: findDrop(audio, project.duration) })}
+        />
+      </div>
+
+      {dragging && <div className={styles.dropOverlay}>Drop an image to replace artwork, or a track</div>}
+
+      {exportState.status !== "idle" && (
+        <div className={styles.modalBackdrop}>
+          <div className={styles.modal}>
+            {exportState.status === "recording" && (
+              <>
+                <h2 className={styles.modalTitle}>Recording your promo</h2>
+                <p className={styles.hint}>This runs in real time. Keep this tab open and visible until it finishes.</p>
+                <div className={styles.progress}>
+                  <div className={styles.progressFill} style={{ width: `${exportState.progress * 100}%` }} />
+                </div>
+                <div className={styles.modalActions}>
+                  <span className={styles.fieldLabel}>{Math.round(exportState.progress * 100)}%</span>
+                  <button type="button" className={styles.textButton} onClick={() => exportAbort.current?.abort()}>
+                    Cancel
+                  </button>
+                </div>
+              </>
+            )}
+            {exportState.status === "done" && (
+              <>
+                <h2 className={styles.modalTitle}>Your video is ready</h2>
+                <p className={styles.hint}>
+                  It should have downloaded as {exportState.fileName}.
+                  {exportState.extension === "webm" && " This browser can only save WebM. Use Chrome or Edge for MP4."}
+                </p>
+                <div className={styles.modalActions}>
+                  <a href={exportState.url} download={exportState.fileName} className={styles.exportButton}>
+                    Download again
+                  </a>
+                  <button type="button" className={styles.textButton} onClick={closeExport}>
+                    Close
+                  </button>
+                </div>
+              </>
+            )}
+            {exportState.status === "error" && (
+              <>
+                <h2 className={styles.modalTitle}>Export failed</h2>
+                <p className={styles.hint}>{exportState.message}</p>
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.textButton} onClick={closeExport}>
+                    Close
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const renderers = new WeakMap<HTMLCanvasElement, Renderer>();
+
+function rendererFor(canvas: HTMLCanvasElement) {
+  let renderer = renderers.get(canvas);
+  if (!renderer) {
+    renderer = new Renderer(canvas);
+    renderers.set(canvas, renderer);
+  }
+  return renderer;
+}
+
+function Timecode({ clock, duration }: { clock: Clock; duration: number }) {
+  const time = useClockTime(clock);
+  return (
+    <span className={styles.timecode}>
+      {formatTime(time)} <span className={styles.timecodeTotal}>/ {formatTime(duration)}</span>
+    </span>
+  );
+}
+
+function BrandMark() {
+  return (
+    <span className={styles.brand}>
+      <span className={styles.brandName}>SOURCE CONTROL</span>
+      <span className={styles.brandSub}>visualiser</span>
+    </span>
+  );
+}
