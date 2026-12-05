@@ -5,23 +5,23 @@ import { beatsInRange, type AudioAnalysis } from "./audio";
 import { formatTime, useClockTime, type Clock } from "./clock";
 import { Label } from "./controls";
 import { EFFECTS_BY_ID } from "./effects";
-import type { EffectInstance, ImageLayer, Project, Selection } from "./types";
+import type { EffectInstance, ImageLayer, Project, Selection, TextLayer } from "./types";
 import styles from "./visualiser.module.css";
 
 type Props = {
   project: Project;
   update: (patch: Partial<Project> | ((project: Project) => Partial<Project>)) => void;
   updateLayer: (id: string, patch: Partial<ImageLayer>) => void;
+  updateTextLayer: (id: string, patch: Partial<TextLayer>) => void;
   selection: Selection;
   onSelect: (selection: Selection) => void;
   audio: AudioAnalysis | null;
   clock: Clock;
   onSeek: (time: number) => void;
-  onFindDrop: () => void;
 };
 
 type Range = { start: number; end: number };
-type TrackId = "text" | "frame" | "audio" | `layer:${string}`;
+type TrackId = "frame" | "audio" | `layer:${string}` | `text:${string}`;
 
 const MIN_LENGTH = 0.2;
 const MIN_DURATION = 1;
@@ -44,17 +44,26 @@ function layerTrackId(id: string): TrackId {
   return `layer:${id}`;
 }
 
-function defaultTrackOrder(layers: ImageLayer[]): TrackId[] {
-  return ["text", ...layers.slice().reverse().map((layer) => layerTrackId(layer.id)), "frame", "audio"];
+function textTrackId(id: string): TrackId {
+  return `text:${id}`;
 }
 
-function syncTrackOrder(order: TrackId[], layers: ImageLayer[]): TrackId[] {
-  const defaults = defaultTrackOrder(layers);
+function defaultTrackOrder(layers: ImageLayer[], textLayers: TextLayer[]): TrackId[] {
+  return [
+    ...textLayers.slice().reverse().map((layer) => textTrackId(layer.id)),
+    ...layers.slice().reverse().map((layer) => layerTrackId(layer.id)),
+    "frame",
+    "audio",
+  ];
+}
+
+function syncTrackOrder(order: TrackId[], layers: ImageLayer[], textLayers: TextLayer[]): TrackId[] {
+  const defaults = defaultTrackOrder(layers, textLayers);
   const wanted = new Set(defaults);
   const next = order.filter((id) => wanted.has(id));
   for (const id of defaults) {
     if (next.includes(id)) continue;
-    if (id.startsWith("layer:")) {
+    if (id.startsWith("layer:") || id.startsWith("text:")) {
       const frameIndex = next.indexOf("frame");
       next.splice(frameIndex >= 0 ? frameIndex : next.length, 0, id);
     } else {
@@ -64,21 +73,35 @@ function syncTrackOrder(order: TrackId[], layers: ImageLayer[]): TrackId[] {
   return next;
 }
 
-export function Timeline({ project, update, updateLayer, selection, onSelect, audio, clock, onSeek, onFindDrop }: Props) {
-  const { duration, audioStart, text } = project;
+export function Timeline({
+  project,
+  update,
+  updateLayer,
+  updateTextLayer,
+  selection,
+  onSelect,
+  audio,
+  clock,
+  onSeek,
+}: Props) {
+  const { duration, audioStart } = project;
   const tracksRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const pct = (t: number) => `${(t / duration) * 100}%`;
   const beats = useMemo(() => beatsInRange(audio, audioStart, duration), [audio, audioStart, duration]);
   const layersById = useMemo(() => Object.fromEntries(project.layers.map((layer) => [layer.id, layer])), [project.layers]);
+  const textById = useMemo(
+    () => Object.fromEntries(project.textLayers.map((layer) => [layer.id, layer])),
+    [project.textLayers],
+  );
 
-  const [trackOrder, setTrackOrder] = useState<TrackId[]>(() => defaultTrackOrder(project.layers));
+  const [trackOrder, setTrackOrder] = useState<TrackId[]>(() => defaultTrackOrder(project.layers, project.textLayers));
   const [draggingTrack, setDraggingTrack] = useState<TrackId | null>(null);
   const [durationDraft, setDurationDraft] = useState(String(duration));
 
   useEffect(() => {
-    setTrackOrder((current) => syncTrackOrder(current, project.layers));
-  }, [project.layers]);
+    setTrackOrder((current) => syncTrackOrder(current, project.layers, project.textLayers));
+  }, [project.layers, project.textLayers]);
 
   useEffect(() => {
     setDurationDraft(String(duration));
@@ -97,11 +120,11 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
     update((p) => ({
       duration: next,
       audioStart: audio ? Math.min(p.audioStart, Math.max(0, audio.duration - next)) : 0,
-      text: {
-        ...p.text,
-        start: Math.min(p.text.start, Math.max(0, next - 1)),
-        end: p.text.end >= p.duration - 0.6 ? Math.max(0.5, next - 0.5) : Math.min(p.text.end, next),
-      },
+      textLayers: p.textLayers.map((layer) => ({
+        ...layer,
+        start: Math.min(layer.start, Math.max(0, next - 1)),
+        end: layer.end >= p.duration - 0.6 ? Math.max(0.5, next - 0.5) : Math.min(layer.end, next),
+      })),
       layers: p.layers.map((layer) => ({
         ...layer,
         start: Math.min(layer.start, Math.max(0, next - MIN_LENGTH)),
@@ -203,11 +226,6 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
             <span className={styles.fieldLabel}>s</span>
           </label>
         </div>
-        {audio && (
-          <button type="button" className={styles.textButton} onClick={onFindDrop}>
-            Find the drop
-          </button>
-        )}
       </div>
 
       {audio && <TrackOverview audio={audio} start={audioStart} duration={duration} onChange={(s) => update({ audioStart: s })} />}
@@ -216,19 +234,32 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
         <div className={styles.trackLabels} ref={labelsRef}>
           <div className={styles.rulerSpacer} />
           {trackOrder.map((trackId) => {
-            if (trackId === "text") {
+            if (trackId.startsWith("text:")) {
+              const textId = trackId.slice(5);
+              const text = textById[textId];
+              if (!text) return null;
+              const selected = selection.kind === "text" && selection.id === text.id;
               return (
                 <div
                   key={trackId}
                   data-track-id={trackId}
-                  className={draggingTrack === trackId ? styles.trackLabelDragging : styles.trackLabel}
+                  role="button"
+                  tabIndex={0}
+                  className={
+                    draggingTrack === trackId
+                      ? styles.trackLabelDragging
+                      : selected
+                        ? styles.trackLabelActive
+                        : styles.trackLabelButton
+                  }
                   onPointerDown={onTrackLabelPointerDown(trackId)}
+                  onClick={() => onSelect({ kind: "text", id: text.id })}
                 >
                   <span className={styles.trackHandle} aria-hidden>
                     ⋮⋮
                   </span>
                   <span className={styles.trackDot} data-kind="text" />
-                  <span className={styles.trackLabelText}>Text</span>
+                  <span className={styles.trackLabelText}>{text.title || text.name}</span>
                 </div>
               );
             }
@@ -314,18 +345,23 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
           </div>
 
           {trackOrder.map((trackId) => {
-            if (trackId === "text") {
+            if (trackId.startsWith("text:")) {
+              const textId = trackId.slice(5);
+              const text = textById[textId];
+              if (!text) return null;
+              const selected = selection.kind === "text" && selection.id === text.id;
               return (
                 <div key={trackId} className={styles.track} style={{ opacity: draggingTrack === trackId ? 0.45 : 1 }}>
-                  {text.enabled && (
+                  {text.visible && (
                     <RangeBar
                       tracksRef={tracksRef}
                       duration={duration}
                       range={text}
                       minLength={0.5}
-                      className={styles.textBar}
-                      label={text.title || "Title"}
-                      onChange={(range) => update((p) => ({ text: { ...p.text, ...range } }))}
+                      className={selected ? styles.textBarActive : styles.textBar}
+                      label={text.title || text.name}
+                      onSelect={() => onSelect({ kind: "text", id: text.id })}
+                      onChange={(range) => updateTextLayer(text.id, range)}
                     />
                   )}
                 </div>

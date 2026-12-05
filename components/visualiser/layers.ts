@@ -1,6 +1,7 @@
-import type { ImageLayer } from "./types";
+import type { ImageLayer, TextLayer } from "./types";
 
 let layerCounter = 0;
+let textCounter = 0;
 
 export function createLayer(
   assetId: string,
@@ -25,5 +26,25 @@ export function createLayer(
     effects: [],
     ...overrides,
     id: `layer-${Date.now().toString(36)}-${layerCounter}`,
+  };
+}
+
+export function createTextLayer(duration: number, overrides: Partial<TextLayer> = {}): TextLayer {
+  textCounter += 1;
+  const index = textCounter;
+  return {
+    name: `Text ${index}`,
+    visible: true,
+    title: "Title",
+    subtitle: "",
+    font: "display",
+    x: 50,
+    y: Math.min(90, 30 + ((index - 1) % 5) * 12),
+    size: 13,
+    animation: "none",
+    start: 0,
+    end: Math.max(1, duration),
+    ...overrides,
+    id: `text-${Date.now().toString(36)}-${textCounter}`,
   };
 }

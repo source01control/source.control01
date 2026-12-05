@@ -1,7 +1,9 @@
 import { EFFECTS_BY_ID } from "./effects";
 import { resetContext } from "./effects/helpers";
+import { FIELD_SCENE_VERSION, ReactiveFieldScene } from "./scenes/reactive-field";
 import {
   BLEND_MODES,
+  DEFAULT_SCENE,
   type AudioFrame,
   type EffectContext,
   type EffectDef,
@@ -57,7 +59,10 @@ export class Renderer {
   private layerCanvas: HTMLCanvasElement | null = null;
   private maskCanvas: HTMLCanvasElement | null = null;
   private frameCopy: HTMLCanvasElement | null = null;
+  /** Dedicated bitmap for WebGL uploads — never reuse frameCopy (FLIP_Y can mutate it). */
+  private fieldSource: HTMLCanvasElement | null = null;
   private blurCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+  private fieldScene: ReactiveFieldScene | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {}
 
@@ -137,14 +142,44 @@ export class Renderer {
       if (bottom) this.drawGlow(g, assets[bottom.assetId], width, height, unit);
     }
 
+    let drewImage = false;
     for (const layer of project.layers) {
       const art = assets[layer.assetId];
       if (!art || !isLayerActive(layer, time)) continue;
       const box = this.drawLayer(g, layer, art, project.duration, time, audio);
       bounds[layer.id] = box;
+      drewImage = true;
     }
 
-    if (project.text.enabled) drawText(g, project.text, fonts, time, audio, width, height, unit, project.aspect === "9:16");
+    // Field warps / grades the artwork so the scene and image read as one look.
+    if (project.background === "field") {
+      try {
+        if (!this.fieldScene || this.fieldScene.version !== FIELD_SCENE_VERSION) {
+          this.fieldScene = new ReactiveFieldScene();
+        }
+        let source: HTMLCanvasElement | null = null;
+        if (drewImage) {
+          // Copy into a canvas used only for texImage2D. Uploading frameCopy (also used
+          // by motion/post) with UNPACK_FLIP_Y can flip that bitmap and leave Black/Glow upside down.
+          this.fieldSource = this.sized(this.fieldSource);
+          const copy = this.fieldSource.getContext("2d")!;
+          resetContext(copy);
+          copy.clearRect(0, 0, width, height);
+          copy.drawImage(g.canvas, 0, 0);
+          source = this.fieldSource;
+        }
+        this.fieldScene.render(width, height, time, audio, source, project.scene ?? DEFAULT_SCENE);
+        resetContext(g);
+        g.drawImage(this.fieldScene.canvas, 0, 0, width, height);
+      } catch {
+        // WebGL unavailable — keep the 2D layers as drawn.
+      }
+    }
+
+    for (const text of project.textLayers) {
+      if (!text.visible) continue;
+      drawText(g, text, fonts, time, audio, width, height, unit);
+    }
 
     const frameEffects = this.activeEffects(project.frameEffects, time, project.duration, audio);
     this.applyFrameMotion(g, frameEffects);
@@ -277,7 +312,6 @@ function drawText(
   width: number,
   height: number,
   unit: number,
-  vertical: boolean,
 ) {
   if (time < text.start || time > text.end) return;
   const local = time - text.start;
@@ -295,17 +329,12 @@ function drawText(
   const isDisplay = text.font === "display";
   let titleSize = (text.size / 100) * unit;
   const subtitleSize = Math.max(unit * 0.022, titleSize * 0.26);
-
-  const y =
-    text.position === "top"
-      ? height * (vertical ? 0.16 : 0.18)
-      : text.position === "center"
-        ? height * 0.5
-        : height * (vertical ? 0.76 : 0.82);
+  const cx = (text.x / 100) * width;
+  const cy = (text.y / 100) * height;
 
   g.save();
   g.globalAlpha = Math.max(0, alpha);
-  g.translate(width / 2, y);
+  g.translate(cx, cy);
   g.scale(scale, scale);
   g.textAlign = "center";
   g.textBaseline = "middle";

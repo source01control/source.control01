@@ -92,6 +92,11 @@
   text-shadow: 0 0 14px rgba(93, 255, 58, 0.35);
 }
 
+.brandVersion {
+  font-size: 50%;
+  letter-spacing: 0.08em;
+}
+
 .brandLink {
   text-decoration: none;
 }
@@ -609,18 +614,17 @@
 .switchOn {
   position: relative;
   flex-shrink: 0;
-  width: 30px;
-  height: 16px;
+  width: 36px;
+  height: 20px;
   padding: 0;
-  border: 1px solid var(--vz-line);
-  border-radius: 8px;
-  background: transparent;
+  border: none;
+  border-radius: 999px;
+  background: #2a2a2a;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .switchOn {
-  border-color: #fff;
   background: #fff;
 }
 
@@ -628,15 +632,15 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: var(--vz-muted);
+  background: #fff;
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 .switchOn .switchThumb {
-  transform: translateX(14px);
+  transform: translateX(16px);
   background: #000;
 }
 
@@ -854,37 +858,134 @@
 .transport {
   display: flex;
   align-items: center;
-  gap: 14px;
-  height: 48px;
-  padding: 0 18px;
+  gap: 12px;
+  height: 52px;
+  padding: 0 14px 0 12px;
   border-top: 1px solid var(--vz-line);
+  background: linear-gradient(180deg, #0c0c0c 0%, #080808 100%);
 }
 
-.playButton {
+.transportControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--vz-line);
+  border-radius: 6px;
+  background: #050505;
+}
+
+.transportButton {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid #fff;
-  border-radius: 50%;
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
   background: transparent;
-  color: #fff;
+  color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
 }
 
-.playButton:hover {
-  background: #fff;
-  color: #000;
+.transportButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.transportPlay {
+  width: 40px;
+  color: #fff;
+}
+
+.transportPlayActive {
+  background: var(--vz-signal-soft);
+  color: var(--vz-signal);
+}
+
+.transportPlayActive:hover {
+  background: rgba(125, 255, 90, 0.28);
+  color: var(--vz-signal);
 }
 
 .timecode {
-  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 72px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.timecodeNow {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: #fff;
 }
 
 .timecodeTotal {
+  font-size: 10px;
+  letter-spacing: 0.1em;
   color: var(--vz-faint);
+}
+
+.transportScrubber {
+  flex: 1;
+  min-width: 80px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.transportScrubber:focus-visible .transportScrubTrack {
+  outline: 1px solid var(--vz-signal);
+  outline-offset: 3px;
+}
+
+.transportScrubTrack {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.transportScrubFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--vz-signal);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.transportScrubThumb {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.transportScrubber:hover .transportScrubThumb {
+  width: 12px;
+  height: 12px;
+}
+
+.transportMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .beatLight {
@@ -1256,6 +1357,7 @@
 }
 
 .textBar,
+.textBarActive,
 .layerBar,
 .layerBarActive,
 .frameBar,
@@ -1268,10 +1370,16 @@
   overflow: hidden;
 }
 
-.textBar {
+.textBar,
+.textBarActive {
   background: #fff;
   color: #000;
   cursor: grab;
+}
+
+.textBarActive {
+  outline: 1px solid var(--vz-signal);
+  outline-offset: 1px;
 }
 
 .layerBar,
@@ -1321,7 +1429,8 @@
   pointer-events: none;
 }
 
-.textBar .barLabel {
+.textBar .barLabel,
+.textBarActive .barLabel {
   padding: 0 4px;
 }
 

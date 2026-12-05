@@ -87,15 +87,18 @@ export type EffectInstance = {
 };
 
 export type TextFont = "display" | "mono" | "rabbit" | "serif";
-export type TextPosition = "top" | "center" | "bottom";
 export type TextAnimation = "none" | "fade" | "typewriter" | "pulse";
 
 export type TextLayer = {
-  enabled: boolean;
+  id: string;
+  name: string;
+  visible: boolean;
   title: string;
   subtitle: string;
   font: TextFont;
-  position: TextPosition;
+  /** Centre of the title, as a percentage of the frame. */
+  x: number;
+  y: number;
   size: number;
   animation: TextAnimation;
   start: number;
@@ -135,18 +138,51 @@ export type ImageLayer = {
   effects: EffectInstance[];
 };
 
+/** WebGL image-driven looks used when background is "field". */
+export type SceneType = "field" | "liquid" | "tunnel" | "chromatic" | "grid";
+
+export type SceneSettings = {
+  type: SceneType;
+  /** Overall effect strength. */
+  intensity: number;
+  /** How hard the image is distorted. */
+  warp: number;
+  /** 0 = clean image, 100 = full scene treatment. */
+  blend: number;
+};
+
+export const DEFAULT_SCENE: SceneSettings = {
+  type: "liquid",
+  intensity: 65,
+  warp: 55,
+  blend: 70,
+};
+
+export const SCENE_OPTIONS: { value: SceneType; label: string }[] = [
+  { value: "field", label: "Field" },
+  { value: "liquid", label: "Liquid" },
+  { value: "tunnel", label: "Tunnel" },
+  { value: "chromatic", label: "Chromatic" },
+  { value: "grid", label: "Grid Warp" },
+];
+
 export type Project = {
   name: string;
   aspect: AspectRatio;
   duration: number;
   /** Where the clip starts within the uploaded track, in seconds. */
   audioStart: number;
-  background: "black" | "blur";
+  background: "black" | "blur" | "field";
+  scene: SceneSettings;
   /** Bottom to top. */
   layers: ImageLayer[];
+  /** Bottom to top. */
+  textLayers: TextLayer[];
   frameEffects: EffectInstance[];
   presetId: string | null;
-  text: TextLayer;
 };
 
-export type Selection = { kind: "layer"; id: string } | { kind: "frame" };
+export type Selection =
+  | { kind: "layer"; id: string }
+  | { kind: "text"; id: string }
+  | { kind: "frame" };

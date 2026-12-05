@@ -6,13 +6,13 @@ import { findDrop, getAudioContext, loadAudioFile, sampleAudio, type AudioAnalys
 import { createClock, formatTime, useClockTime, type Clock } from "./clock";
 import { Segmented } from "./controls";
 import { canExportMp4, exportVideo } from "./exporter";
-import { createLayer } from "./layers";
+import { createLayer, createTextLayer } from "./layers";
 import { LeftPanel } from "./LeftPanel";
 import { buildPresetEffects, PRESETS, type Preset } from "./presets";
 import { Renderer, resolveFontFamilies, type Artwork, type Assets, type FontFamilies } from "./renderer";
 import { RightPanel } from "./RightPanel";
 import { Timeline } from "./Timeline";
-import { ASPECT_SIZES, type AspectRatio, type ImageLayer, type Project, type Selection } from "./types";
+import { ASPECT_SIZES, DEFAULT_SCENE, type AspectRatio, type ImageLayer, type Project, type Selection } from "./types";
 import styles from "./visualiser.module.css";
 
 /** Editor draws at half export resolution for speed; Preview uses full size. */
@@ -31,20 +31,11 @@ function createInitialProject(): Project {
     duration: 15,
     audioStart: 0,
     background: "black",
+    scene: { ...DEFAULT_SCENE },
     layers: [],
+    textLayers: [],
     frameEffects: [],
     presetId: null,
-    text: {
-      enabled: false,
-      title: "",
-      subtitle: "",
-      font: "display",
-      position: "bottom",
-      size: 13,
-      animation: "fade",
-      start: 0.5,
-      end: 14.5,
-    },
   };
 }
 
@@ -99,6 +90,26 @@ export function Visualiser() {
   const updateLayer = useCallback(
     (id: string, patch: Partial<ImageLayer>) =>
       update((p) => ({ layers: p.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) })),
+    [update],
+  );
+
+  const updateTextLayer = useCallback(
+    (id: string, patch: Partial<Project["textLayers"][number]>) =>
+      update((p) => ({ textLayers: p.textLayers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) })),
+    [update],
+  );
+
+  const addTextLayer = useCallback(() => {
+    const layer = createTextLayer(live.current.project.duration);
+    update((p) => ({ textLayers: [...p.textLayers, layer] }));
+    setSelection({ kind: "text", id: layer.id });
+  }, [update]);
+
+  const removeTextLayer = useCallback(
+    (id: string) => {
+      update((p) => ({ textLayers: p.textLayers.filter((layer) => layer.id !== id) }));
+      setSelection((current) => (current.kind === "text" && current.id === id ? { kind: "frame" } : current));
+    },
     [update],
   );
 
@@ -174,6 +185,18 @@ export function Visualiser() {
     stopSource();
     setPlaying(false);
   }, []);
+
+  const stop = useCallback(() => {
+    stopSource();
+    setPlaying(false);
+  }, []);
+
+  const goToStart = useCallback(() => {
+    stopSource();
+    setPlaying(false);
+    clock.set(0);
+    dirty.current = true;
+  }, [clock]);
 
   const seek = useCallback(
     (time: number) => {
@@ -352,7 +375,7 @@ export function Visualiser() {
     setPlaying(false);
   }, []);
 
-  // Dragging in the preview moves the selected layer; a click without movement plays or pauses.
+  // Dragging in the preview moves the selected layer or text; a click without movement plays or pauses.
   const onStagePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -362,9 +385,14 @@ export function Visualiser() {
       return;
     }
     const layer = selection.kind === "layer" ? project.layers.find((l) => l.id === selection.id) : undefined;
+    const textLayer = selection.kind === "text" ? project.textLayers.find((l) => l.id === selection.id) : undefined;
     const startX = event.clientX;
     const startY = event.clientY;
-    const origin = layer ? { x: layer.x, y: layer.y } : null;
+    const origin = textLayer
+      ? { x: textLayer.x, y: textLayer.y }
+      : layer
+        ? { x: layer.x, y: layer.y }
+        : null;
     const rect = canvas.getBoundingClientRect();
     let moved = false;
     const target = event.currentTarget;
@@ -374,12 +402,13 @@ export function Visualiser() {
       const dy = move.clientY - startY;
       if (!moved && Math.hypot(dx, dy) < 4) return;
       moved = true;
-      if (layer && origin) {
-        updateLayer(layer.id, {
-          x: Math.round((origin.x + (dx / rect.width) * 100) * 10) / 10,
-          y: Math.round((origin.y + (dy / rect.height) * 100) * 10) / 10,
-        });
-      }
+      if (!origin) return;
+      const next = {
+        x: Math.round((origin.x + (dx / rect.width) * 100) * 10) / 10,
+        y: Math.round((origin.y + (dy / rect.height) * 100) * 10) / 10,
+      };
+      if (textLayer) updateTextLayer(textLayer.id, next);
+      else if (layer) updateLayer(layer.id, next);
     };
     const onUp = () => {
       target.removeEventListener("pointermove", onMove);
@@ -402,6 +431,11 @@ export function Visualiser() {
         exitPreview();
         return;
       }
+      if (event.code === "Home" || event.code === "Digit0") {
+        event.preventDefault();
+        goToStart();
+        return;
+      }
       if (event.code !== "Space") return;
       event.preventDefault();
       if (live.current.playing) pause();
@@ -409,7 +443,7 @@ export function Visualiser() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pause, play, exitPreview]);
+  }, [pause, play, goToStart, exitPreview]);
 
   const startExport = async () => {
     if (!fonts) return;
@@ -522,6 +556,9 @@ export function Visualiser() {
           onAudioFile={handleAudioFile}
           onApplyPreset={applyPreset}
           updateLayer={updateLayer}
+          updateTextLayer={updateTextLayer}
+          onAddTextLayer={addTextLayer}
+          onRemoveTextLayer={removeTextLayer}
         />
 
         <main className={styles.stageColumn}>
@@ -545,22 +582,42 @@ export function Visualiser() {
             )}
           </div>
           <div className={styles.transport}>
-            <button type="button" className={styles.playButton} onClick={() => (playing ? pause() : play())} title="Play / pause (space)">
-              {playing ? (
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-                  <rect x="2" y="1" width="3" height="10" fill="currentColor" />
-                  <rect x="7" y="1" width="3" height="10" fill="currentColor" />
+            <div className={styles.transportControls} role="group" aria-label="Transport">
+              <button type="button" className={styles.transportButton} onClick={goToStart} title="Go to start (Home)">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                  <rect x="1.5" y="2.5" width="2" height="9" fill="currentColor" />
+                  <path d="M12.5 2.5 L5 7 L12.5 11.5 Z" fill="currentColor" />
                 </svg>
-              ) : (
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-                  <path d="M3 1 L11 6 L3 11 Z" fill="currentColor" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.transportButton} ${styles.transportPlay}${playing ? ` ${styles.transportPlayActive}` : ""}`}
+                onClick={() => (playing ? pause() : play())}
+                title="Play / pause (Space)"
+              >
+                {playing ? (
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                    <rect x="3" y="2.5" width="3" height="9" fill="currentColor" />
+                    <rect x="8" y="2.5" width="3" height="9" fill="currentColor" />
+                  </svg>
+                ) : (
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                    <path d="M4 2.5 L12 7 L4 11.5 Z" fill="currentColor" />
+                  </svg>
+                )}
+              </button>
+              <button type="button" className={styles.transportButton} onClick={stop} title="Stop">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                  <rect x="3.5" y="3.5" width="7" height="7" fill="currentColor" />
                 </svg>
-              )}
-            </button>
+              </button>
+            </div>
             <Timecode clock={clock} duration={project.duration} />
-            <div className={styles.topBarSpacer} />
-            <span className={styles.fieldLabel}>{audio?.bpm ? `~${audio.bpm} BPM` : audio ? "Beat" : "Test beat"}</span>
-            <span ref={beatLightRef} className={styles.beatLight} />
+            <TransportScrubber clock={clock} duration={project.duration} onSeek={seek} />
+            <div className={styles.transportMeta}>
+              <span className={styles.fieldLabel}>{audio?.bpm ? `~${audio.bpm} BPM` : audio ? "Beat" : "Test beat"}</span>
+              <span ref={beatLightRef} className={styles.beatLight} />
+            </div>
           </div>
         </main>
 
@@ -576,12 +633,12 @@ export function Visualiser() {
           project={project}
           update={update}
           updateLayer={updateLayer}
+          updateTextLayer={updateTextLayer}
           selection={selection}
           onSelect={setSelection}
           audio={audio}
           clock={clock}
           onSeek={seek}
-          onFindDrop={() => audio && update({ audioStart: findDrop(audio, project.duration) })}
         />
       </div>
 
@@ -654,9 +711,87 @@ function rendererFor(canvas: HTMLCanvasElement) {
 function Timecode({ clock, duration }: { clock: Clock; duration: number }) {
   const time = useClockTime(clock);
   return (
-    <span className={styles.timecode}>
-      {formatTime(time)} <span className={styles.timecodeTotal}>/ {formatTime(duration)}</span>
-    </span>
+    <div className={styles.timecode}>
+      <span className={styles.timecodeNow}>{formatTime(time)}</span>
+      <span className={styles.timecodeTotal}>{formatTime(duration)}</span>
+    </div>
+  );
+}
+
+function TransportScrubber({
+  clock,
+  duration,
+  onSeek,
+}: {
+  clock: Clock;
+  duration: number;
+  onSeek: (time: number) => void;
+}) {
+  const time = useClockTime(clock);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
+
+  const ratio = duration > 0 ? Math.min(1, Math.max(0, time / duration)) : 0;
+
+  const seekFromEvent = (clientX: number) => {
+    const track = trackRef.current;
+    if (!track || duration <= 0) return;
+    const rect = track.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    onSeek(x * duration);
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    scrubbing.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seekFromEvent(event.clientX);
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!scrubbing.current) return;
+    seekFromEvent(event.clientX);
+  };
+
+  const onPointerUp = () => {
+    scrubbing.current = false;
+  };
+
+  return (
+    <div
+      ref={trackRef}
+      className={styles.transportScrubber}
+      role="slider"
+      aria-label="Playhead"
+      aria-valuemin={0}
+      aria-valuemax={duration}
+      aria-valuenow={time}
+      aria-valuetext={formatTime(time)}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          onSeek(time - 0.5);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          onSeek(time + 0.5);
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          onSeek(0);
+        } else if (event.key === "End") {
+          event.preventDefault();
+          onSeek(duration - 0.01);
+        }
+      }}
+    >
+      <div className={styles.transportScrubTrack}>
+        <div className={styles.transportScrubFill} style={{ width: `${ratio * 100}%` }} />
+        <div className={styles.transportScrubThumb} style={{ left: `${ratio * 100}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -664,7 +799,9 @@ function BrandMark() {
   return (
     <span className={styles.brand}>
       <span className={styles.brandName}>SOURCE CONTROL</span>
-      <span className={styles.brandSub}>visualiser</span>
+      <span className={styles.brandSub}>
+        visualiser <span className={styles.brandVersion}>v1.0</span>
+      </span>
     </span>
   );
 }
