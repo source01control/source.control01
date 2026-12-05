@@ -217,6 +217,7 @@ function PresetThumb({ preset, artwork, fonts }: { preset: Preset; artwork: Artw
     const canvas = ref.current;
     if (!canvas || !fonts) return;
     const assets: Assets = artwork ? { thumb: artwork } : {};
+    // Mild drive so beat-triggered strobes/inverts don't wash the thumb out.
     new Renderer(canvas).render(
       {
         name: "",
@@ -232,7 +233,7 @@ function PresetThumb({ preset, artwork, fonts }: { preset: Preset; artwork: Artw
       assets,
       fonts,
       4.2,
-      { beat: 0.9, bass: 0.9, volume: 0.8 },
+      { beat: 0.48, bass: 0.55, volume: 0.7 },
     );
   }, [artwork, fonts, effects, preset.id]);
 

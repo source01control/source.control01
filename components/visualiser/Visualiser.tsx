@@ -15,7 +15,8 @@ import { Timeline } from "./Timeline";
 import { ASPECT_SIZES, type AspectRatio, type ImageLayer, type Project, type Selection } from "./types";
 import styles from "./visualiser.module.css";
 
-const PREVIEW_SCALE = 0.5;
+/** Editor draws at half export resolution for speed; Preview uses full size. */
+const EDITOR_SCALE = 0.5;
 
 type ExportState =
   | { status: "idle" }
@@ -105,6 +106,16 @@ export function Visualiser() {
     dirty.current = true;
   }, [project, assets, audio, fonts, selection, previewing]);
 
+  // Size the buffer once on mount; the rAF loop keeps it in sync after that.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const { width, height } = ASPECT_SIZES[live.current.project.aspect];
+    canvas.width = Math.round(width * EDITOR_SCALE);
+    canvas.height = Math.round(height * EDITOR_SCALE);
+    dirty.current = true;
+  }, []);
+
   useEffect(() => {
     setMp4(canExportMp4());
     let cancelled = false;
@@ -182,7 +193,8 @@ export function Visualiser() {
   useEffect(() => {
     let raf = 0;
     const loop = () => {
-      const { project: p, assets: images, audio: track, fonts: families, playing: isPlaying } = live.current;
+      const { project: p, assets: images, audio: track, fonts: families, playing: isPlaying, previewing: isPreview } =
+        live.current;
       if (isPlaying) {
         const now = playback.current.usesAudio ? getAudioContext().currentTime : performance.now() / 1000;
         let t = now - playback.current.startedAt;
@@ -195,6 +207,15 @@ export function Visualiser() {
       }
       const canvas = canvasRef.current;
       if (dirty.current && canvas && families) {
+        // Resize in the same frame as the draw so Preview never flashes a cleared buffer.
+        const scale = isPreview ? 1 : EDITOR_SCALE;
+        const { width: aw, height: ah } = ASPECT_SIZES[p.aspect];
+        const tw = Math.round(aw * scale);
+        const th = Math.round(ah * scale);
+        if (canvas.width !== tw || canvas.height !== th) {
+          canvas.width = tw;
+          canvas.height = th;
+        }
         const frame = sampleAudio(track, p.audioStart + clock.get());
         rendererFor(canvas).render(p, images, families, clock.get(), frame);
         if (beatLightRef.current) beatLightRef.current.style.opacity = String(0.15 + frame.beat * 0.85);
@@ -246,7 +267,7 @@ export function Visualiser() {
               ...currentLayer,
               assetId: newAssetId,
               name: stripExtension(newArt.name),
-              fit: "contain",
+              fit: "cover",
               x: 50,
               y: 50,
               scale: 100,
@@ -305,15 +326,21 @@ export function Visualiser() {
       selection.kind === "layer" ? project.layers.find((l) => l.id === selection.id) : project.layers[project.layers.length - 1];
     if (!target) return;
     const { layer, frame } = buildPresetEffects(preset);
+    // Presets are authored full-bleed (same as their thumbs). Switch to cover so
+    // contain letterboxing doesn't leave Kaleido/VHS/etc looking empty in Preview.
+    const fillFrame = preset.effects.length > 0;
     update((p) => ({
       presetId: preset.id,
       frameEffects: frame,
-      layers: p.layers.map((l) => (l.id === target.id ? { ...l, effects: layer } : l)),
+      layers: p.layers.map((l) =>
+        l.id === target.id ? { ...l, effects: layer, ...(fillFrame ? { fit: "cover" as const } : {}) } : l,
+      ),
     }));
     setSelection({ kind: "layer", id: target.id });
   };
 
   const enterPreview = useCallback(() => {
+    dirty.current = true;
     setPreviewing(true);
     startPlayback(0);
     setPlaying(true);
@@ -428,7 +455,6 @@ export function Visualiser() {
   };
 
   const size = ASPECT_SIZES[project.aspect];
-  const canvasScale = previewing ? 1 : PREVIEW_SCALE;
 
   return (
     <div
@@ -508,8 +534,6 @@ export function Visualiser() {
             <div className={styles.previewFrame} style={{ aspectRatio: `${size.width} / ${size.height}` }}>
               <canvas
                 ref={canvasRef}
-                width={size.width * canvasScale}
-                height={size.height * canvasScale}
                 className={styles.previewCanvas}
                 onPointerDown={onStagePointerDown}
               />

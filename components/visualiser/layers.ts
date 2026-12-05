@@ -13,7 +13,7 @@ export function createLayer(
     name,
     assetId,
     visible: true,
-    fit: "contain",
+    fit: "cover",
     x: 50,
     y: 50,
     scale: 100,

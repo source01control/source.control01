@@ -45,7 +45,7 @@ export const rgbSplit: EffectDef = {
     const b = base.getContext("2d")!;
     resetContext(b);
     b.clearRect(0, 0, wide, high);
-    b.drawImage(source, 0, 0, wide, high);
+    b.drawImage(source, margin, margin);
 
     const red = padCanvas(1, wide, high);
     const r = red.getContext("2d")!;
