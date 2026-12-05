@@ -192,8 +192,7 @@ function LayersTab({
       {project.textLayers.length === 0 && <p className={styles.hint}>Add text layers in the Text tab.</p>}
 
       <Label>Background</Label>
-      <div className={styles.fieldRow}>
-        <span className={styles.fieldLabel}>Behind all layers</span>
+      <div className={styles.backgroundBlock}>
         <Segmented
           value={project.background}
           options={[
@@ -203,55 +202,55 @@ function LayersTab({
           ]}
           onChange={(background) => update({ background })}
         />
-      </div>
-      {project.background === "field" ? (
-        <>
-          <SelectField
-            label="Scene"
-            value={project.scene?.type ?? DEFAULT_SCENE.type}
-            options={SCENE_OPTIONS}
-            onChange={(type: SceneType) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), type } }))}
-          />
-          <Slider
-            label="Intensity"
-            value={project.scene?.intensity ?? DEFAULT_SCENE.intensity}
-            min={0}
-            max={100}
-            onChange={(intensity) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), intensity } }))}
-          />
-          <Slider
-            label="Warp"
-            value={project.scene?.warp ?? DEFAULT_SCENE.warp}
-            min={0}
-            max={100}
-            onChange={(warp) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), warp } }))}
-          />
-          <Slider
-            label="Scale"
-            value={project.scene?.scale ?? DEFAULT_SCENE.scale}
-            min={25}
-            max={200}
-            suffix="%"
-            onChange={(scale) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), scale } }))}
-          />
-          <Slider
-            label="Blend"
-            value={project.scene?.blend ?? DEFAULT_SCENE.blend}
-            min={0}
-            max={100}
-            onChange={(blend) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), blend } }))}
-          />
+        {project.background === "field" ? (
+          <div className={styles.sceneControls}>
+            <SelectField
+              label="Scene"
+              value={project.scene?.type ?? DEFAULT_SCENE.type}
+              options={SCENE_OPTIONS}
+              onChange={(type: SceneType) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), type } }))}
+            />
+            <Slider
+              label="Intensity"
+              value={project.scene?.intensity ?? DEFAULT_SCENE.intensity}
+              min={0}
+              max={100}
+              onChange={(intensity) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), intensity } }))}
+            />
+            <Slider
+              label="Warp"
+              value={project.scene?.warp ?? DEFAULT_SCENE.warp}
+              min={0}
+              max={100}
+              onChange={(warp) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), warp } }))}
+            />
+            <Slider
+              label="Scale"
+              value={project.scene?.scale ?? DEFAULT_SCENE.scale}
+              min={25}
+              max={200}
+              suffix="%"
+              onChange={(scale) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), scale } }))}
+            />
+            <Slider
+              label="Blend"
+              value={project.scene?.blend ?? DEFAULT_SCENE.blend}
+              min={0}
+              max={100}
+              onChange={(blend) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), blend } }))}
+            />
+            <p className={styles.hint}>
+              Patterns sit behind your artwork and blend into it. Blend controls how hard the scene mixes through.
+            </p>
+          </div>
+        ) : (
           <p className={styles.hint}>
-            Procedural patterns behind your artwork, and blended into it. Blend controls how hard the scene mixes through the image.
+            {project.background === "blur"
+              ? "Glow uses a soft, blurred version of the bottom layer."
+              : "Solid black behind artwork and text."}
           </p>
-        </>
-      ) : (
-        <p className={styles.hint}>
-          {project.background === "blur"
-            ? "Glow uses a soft, blurred version of the bottom layer."
-            : "Solid black behind artwork and text."}
-        </p>
-      )}
+        )}
+      </div>
     </div>
   );
 }
