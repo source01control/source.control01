@@ -227,6 +227,14 @@ function LayersTab({
             onChange={(warp) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), warp } }))}
           />
           <Slider
+            label="Scale"
+            value={project.scene?.scale ?? DEFAULT_SCENE.scale}
+            min={25}
+            max={200}
+            suffix="%"
+            onChange={(scale) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), scale } }))}
+          />
+          <Slider
             label="Blend"
             value={project.scene?.blend ?? DEFAULT_SCENE.blend}
             min={0}
@@ -234,7 +242,7 @@ function LayersTab({
             onChange={(blend) => update((p) => ({ scene: { ...(p.scene ?? DEFAULT_SCENE), blend } }))}
           />
           <p className={styles.hint}>
-            Image-driven WebGL looks. Blend mixes the clean artwork with the scene. Best with an uploaded image and playback.
+            Procedural patterns behind your artwork, and blended into it. Blend controls how hard the scene mixes through the image.
           </p>
         </>
       ) : (

@@ -59,8 +59,8 @@ export class Renderer {
   private layerCanvas: HTMLCanvasElement | null = null;
   private maskCanvas: HTMLCanvasElement | null = null;
   private frameCopy: HTMLCanvasElement | null = null;
-  /** Dedicated bitmap for WebGL uploads — never reuse frameCopy (FLIP_Y can mutate it). */
-  private fieldSource: HTMLCanvasElement | null = null;
+  /** Offscreen stack for scene+image composite (kept separate from layerCanvas post FX). */
+  private sceneLayerCanvas: HTMLCanvasElement | null = null;
   private blurCache: { key: string; canvas: HTMLCanvasElement } | null = null;
   private fieldScene: ReactiveFieldScene | null = null;
 
@@ -142,37 +142,70 @@ export class Renderer {
       if (bottom) this.drawGlow(g, assets[bottom.assetId], width, height, unit);
     }
 
-    let drewImage = false;
-    for (const layer of project.layers) {
-      const art = assets[layer.assetId];
-      if (!art || !isLayerActive(layer, time)) continue;
-      const box = this.drawLayer(g, layer, art, project.duration, time, audio);
-      bounds[layer.id] = box;
-      drewImage = true;
-    }
+    const scene = project.scene ?? DEFAULT_SCENE;
+    let sceneCanvas: HTMLCanvasElement | null = null;
 
-    // Field warps / grades the artwork so the scene and image read as one look.
+    // Procedural scene sits behind artwork and also grades into opaque pixels via Blend.
     if (project.background === "field") {
       try {
         if (!this.fieldScene || this.fieldScene.version !== FIELD_SCENE_VERSION) {
           this.fieldScene = new ReactiveFieldScene();
         }
-        let source: HTMLCanvasElement | null = null;
-        if (drewImage) {
-          // Copy into a canvas used only for texImage2D. Uploading frameCopy (also used
-          // by motion/post) with UNPACK_FLIP_Y can flip that bitmap and leave Black/Glow upside down.
-          this.fieldSource = this.sized(this.fieldSource);
-          const copy = this.fieldSource.getContext("2d")!;
-          resetContext(copy);
-          copy.clearRect(0, 0, width, height);
-          copy.drawImage(g.canvas, 0, 0);
-          source = this.fieldSource;
-        }
-        this.fieldScene.render(width, height, time, audio, source, project.scene ?? DEFAULT_SCENE);
+        this.fieldScene.render(width, height, time, audio, scene);
+        sceneCanvas = this.fieldScene.canvas;
         resetContext(g);
-        g.drawImage(this.fieldScene.canvas, 0, 0, width, height);
+        g.drawImage(sceneCanvas, 0, 0, width, height);
       } catch {
-        // WebGL unavailable — keep the 2D layers as drawn.
+        // WebGL unavailable — keep the solid black fill.
+      }
+    }
+
+    if (sceneCanvas && project.background === "field") {
+      // Draw layers offscreen, then multiply/soft-light the pattern into them so the
+      // scene reads through solid artwork instead of only showing in transparent holes.
+      this.sceneLayerCanvas = this.sized(this.sceneLayerCanvas);
+      const layers = this.sceneLayerCanvas.getContext("2d")!;
+      resetContext(layers);
+      layers.clearRect(0, 0, width, height);
+
+      for (const layer of project.layers) {
+        const art = assets[layer.assetId];
+        if (!art || !isLayerActive(layer, time)) continue;
+        const box = this.drawLayer(layers, layer, art, project.duration, time, audio);
+        bounds[layer.id] = box;
+      }
+
+      const amount = Math.max(0, Math.min(1, scene.blend / 100));
+      if (amount > 0.001) {
+        // Keep the artwork silhouette so multiply doesn't paint over transparent holes.
+        this.maskCanvas = this.sized(this.maskCanvas);
+        const mask = this.maskCanvas.getContext("2d")!;
+        resetContext(mask);
+        mask.clearRect(0, 0, width, height);
+        mask.drawImage(this.sceneLayerCanvas, 0, 0);
+
+        layers.save();
+        layers.globalCompositeOperation = "multiply";
+        layers.globalAlpha = amount * 0.85;
+        layers.drawImage(sceneCanvas, 0, 0, width, height);
+        layers.globalCompositeOperation = "soft-light";
+        layers.globalAlpha = amount;
+        layers.drawImage(sceneCanvas, 0, 0, width, height);
+        layers.globalCompositeOperation = "destination-in";
+        layers.globalAlpha = 1;
+        layers.drawImage(this.maskCanvas, 0, 0);
+        layers.restore();
+        resetContext(layers);
+      }
+
+      resetContext(g);
+      g.drawImage(this.sceneLayerCanvas, 0, 0);
+    } else {
+      for (const layer of project.layers) {
+        const art = assets[layer.assetId];
+        if (!art || !isLayerActive(layer, time)) continue;
+        const box = this.drawLayer(g, layer, art, project.duration, time, audio);
+        bounds[layer.id] = box;
       }
     }
 

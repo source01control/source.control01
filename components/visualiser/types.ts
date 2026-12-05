@@ -138,17 +138,19 @@ export type ImageLayer = {
   effects: EffectInstance[];
 };
 
-/** WebGL image-driven looks used when background is "field". */
+/** Procedural WebGL background patterns used when background is "field". */
 export type SceneType = "field" | "liquid" | "tunnel" | "chromatic" | "grid";
 
 export type SceneSettings = {
   type: SceneType;
   /** Overall effect strength. */
   intensity: number;
-  /** How hard the image is distorted. */
+  /** Pattern distortion / complexity. */
   warp: number;
-  /** 0 = clean image, 100 = full scene treatment. */
+  /** How hard the pattern mixes through the artwork (and shows behind it). */
   blend: number;
+  /** Zoom of the pattern around the centre. 100 = default. */
+  scale: number;
 };
 
 export const DEFAULT_SCENE: SceneSettings = {
@@ -156,6 +158,7 @@ export const DEFAULT_SCENE: SceneSettings = {
   intensity: 65,
   warp: 55,
   blend: 70,
+  scale: 100,
 };
 
 export const SCENE_OPTIONS: { value: SceneType; label: string }[] = [
