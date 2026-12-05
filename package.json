@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "generate:event-galleries": "node scripts/generate-event-gallery-manifest.mjs",
+    "record:visualiser-tour": "node scripts/record-visualiser-tour.mjs",
     "predev": "npm run generate:event-galleries",
     "dev": "next dev",
     "prebuild": "npm run generate:event-galleries",
@@ -26,10 +27,12 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@tailwindcss/postcss": "^4.1.8",
     "@types/node": "^22.15.21",
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.5",
+    "playwright": "^1.49.1",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3"
   }

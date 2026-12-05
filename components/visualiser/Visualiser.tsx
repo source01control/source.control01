@@ -11,6 +11,7 @@ import { LeftPanel } from "./LeftPanel";
 import { buildPresetEffects, PRESETS, type Preset } from "./presets";
 import { Renderer, resolveFontFamilies, type Artwork, type Assets, type FontFamilies } from "./renderer";
 import { RightPanel } from "./RightPanel";
+import { MobileTour } from "./MobileTour";
 import { Timeline } from "./Timeline";
 import { ASPECT_SIZES, DEFAULT_SCENE, type AspectRatio, type ImageLayer, type Project, type Selection } from "./types";
 import styles from "./visualiser.module.css";
@@ -508,13 +509,7 @@ export function Visualiser() {
         if (!previewing) handleFiles(event.dataTransfer.files);
       }}
     >
-      <div className={styles.mobileNotice}>
-        <BrandMark />
-        <p>The visualiser is built for desktop. Open this page on a laptop or desktop browser to make your promo.</p>
-        <Link href="/" className={styles.textButton}>
-          Back to Source Control
-        </Link>
-      </div>
+      <MobileTour brand={<BrandMark />} />
 
       <div className={styles.editor}>
         <header className={styles.topBar}>

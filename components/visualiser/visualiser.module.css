@@ -43,7 +43,7 @@
   overflow: hidden;
 }
 
-.mobileNotice {
+.mobileTour {
   display: none;
 }
 
@@ -52,17 +52,91 @@
     display: none;
   }
 
-  .mobileNotice {
+  .mobileTour {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: 100%;
+    min-height: 0;
+    padding: 24px 20px 32px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobileTourBrand {
+    flex-shrink: 0;
+  }
+
+  .mobileLive {
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    max-height: 42vh;
+    margin: 0 auto;
+    overflow: hidden;
+    border: 1px solid var(--vz-line);
+    background: #000;
+  }
+
+  .mobileLiveCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .mobileLiveCaption,
+  .mobileTourCaption {
+    margin: 8px 0 0;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vz-muted);
+  }
+
+  .mobileTourVideoWrap {
+    flex-shrink: 0;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--vz-line);
+    background: #050505;
+  }
+
+  .mobileTourVideo {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    background: #000;
+  }
+
+  .mobileTourActions {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    justify-content: center;
-    gap: 20px;
-    height: 100%;
-    padding: 32px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--vz-muted);
+    gap: 14px;
+    padding-top: 4px;
+  }
+
+  .mobileTourLead {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--vz-text);
+  }
+
+  .mobileTourReplay {
+    padding: 10px 14px;
+    border: 1px solid var(--vz-line);
+    background: #fff;
+    color: #000;
+    font: inherit;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
   }
 }
 

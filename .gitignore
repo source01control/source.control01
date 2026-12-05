@@ -7,3 +7,4 @@ node_modules/
 .env.production.local
 .env.test.local
 *.tsbuildinfo
+.tour-tmp/
