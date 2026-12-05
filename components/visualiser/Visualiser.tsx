@@ -72,6 +72,7 @@ export function Visualiser() {
   const [audioStatus, setAudioStatus] = useState<string | null>(null);
   const [fonts, setFonts] = useState<FontFamilies | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const [mp4, setMp4] = useState(true);
@@ -81,8 +82,8 @@ export function Visualiser() {
   const beatLightRef = useRef<HTMLSpanElement>(null);
   const exportAbort = useRef<AbortController | null>(null);
   const dirty = useRef(true);
-  const live = useRef({ project, assets, audio, fonts, playing, selection });
-  live.current = { project, assets, audio, fonts, playing, selection };
+  const live = useRef({ project, assets, audio, fonts, playing, selection, previewing });
+  live.current = { project, assets, audio, fonts, playing, selection, previewing };
 
   const playback = useRef<{ source: AudioBufferSourceNode | null; startedAt: number; usesAudio: boolean }>({
     source: null,
@@ -102,7 +103,7 @@ export function Visualiser() {
 
   useEffect(() => {
     dirty.current = true;
-  }, [project, assets, audio, fonts, selection]);
+  }, [project, assets, audio, fonts, selection, previewing]);
 
   useEffect(() => {
     setMp4(canExportMp4());
@@ -312,10 +313,27 @@ export function Visualiser() {
     setSelection({ kind: "layer", id: target.id });
   };
 
+  const enterPreview = useCallback(() => {
+    setPreviewing(true);
+    startPlayback(0);
+    setPlaying(true);
+  }, [startPlayback]);
+
+  const exitPreview = useCallback(() => {
+    setPreviewing(false);
+    stopSource();
+    setPlaying(false);
+  }, []);
+
   // Dragging in the preview moves the selected layer; a click without movement plays or pauses.
   const onStagePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (live.current.previewing) {
+      if (live.current.playing) pause();
+      else play();
+      return;
+    }
     const layer = selection.kind === "layer" ? project.layers.find((l) => l.id === selection.id) : undefined;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -350,16 +368,21 @@ export function Visualiser() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.code !== "Space") return;
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(target.tagName)) return;
+      if (event.code === "Escape" && live.current.previewing) {
+        event.preventDefault();
+        exitPreview();
+        return;
+      }
+      if (event.code !== "Space") return;
       event.preventDefault();
       if (live.current.playing) pause();
       else play();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pause, play]);
+  }, [pause, play, exitPreview]);
 
   const startExport = async () => {
     if (!fonts) return;
@@ -405,12 +428,14 @@ export function Visualiser() {
   };
 
   const size = ASPECT_SIZES[project.aspect];
+  const canvasScale = previewing ? 1 : PREVIEW_SCALE;
 
   return (
     <div
-      className={styles.root}
+      className={`${styles.root}${previewing ? ` ${styles.rootPreviewing}` : ""}`}
       data-lenis-prevent
       onDragOver={(event) => {
+        if (previewing) return;
         event.preventDefault();
         setDragging(true);
       }}
@@ -420,7 +445,7 @@ export function Visualiser() {
       onDrop={(event) => {
         event.preventDefault();
         setDragging(false);
-        handleFiles(event.dataTransfer.files);
+        if (!previewing) handleFiles(event.dataTransfer.files);
       }}
     >
       <div className={styles.mobileNotice}>
@@ -450,6 +475,9 @@ export function Visualiser() {
             onChange={(aspect) => update({ aspect })}
           />
           <span className={styles.aspectLabel}>{size.label}</span>
+          <button type="button" className={styles.previewButton} onClick={enterPreview} disabled={!fonts}>
+            Preview
+          </button>
           <button type="button" className={styles.exportButton} onClick={startExport} disabled={!fonts || exportState.status === "recording"}>
             Export {mp4 ? "MP4" : "video"}
           </button>
@@ -471,14 +499,26 @@ export function Visualiser() {
         />
 
         <main className={styles.stageColumn}>
-          <div className={styles.stage}>
-            <canvas
-              ref={canvasRef}
-              width={size.width * PREVIEW_SCALE}
-              height={size.height * PREVIEW_SCALE}
-              className={styles.previewCanvas}
-              onPointerDown={onStagePointerDown}
-            />
+          <div
+            className={styles.stage}
+            onClick={(event) => {
+              if (previewing && event.target === event.currentTarget) exitPreview();
+            }}
+          >
+            <div className={styles.previewFrame} style={{ aspectRatio: `${size.width} / ${size.height}` }}>
+              <canvas
+                ref={canvasRef}
+                width={size.width * canvasScale}
+                height={size.height * canvasScale}
+                className={styles.previewCanvas}
+                onPointerDown={onStagePointerDown}
+              />
+            </div>
+            {previewing && (
+              <button type="button" className={styles.previewExit} onClick={exitPreview}>
+                Esc to exit
+              </button>
+            )}
           </div>
           <div className={styles.transport}>
             <button type="button" className={styles.playButton} onClick={() => (playing ? pause() : play())} title="Play / pause (space)">

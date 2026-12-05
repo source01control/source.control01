@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { beatsInRange, type AudioAnalysis } from "./audio";
 import { formatTime, useClockTime, type Clock } from "./clock";
-import { Label, Segmented } from "./controls";
+import { Label } from "./controls";
 import { EFFECTS_BY_ID } from "./effects";
 import type { EffectInstance, ImageLayer, Project, Selection } from "./types";
 import styles from "./visualiser.module.css";
@@ -21,9 +21,11 @@ type Props = {
 };
 
 type Range = { start: number; end: number };
+type TrackId = "text" | "frame" | "audio" | `layer:${string}`;
 
-const DURATIONS = [10, 15, 20, 30];
 const MIN_LENGTH = 0.2;
+const MIN_DURATION = 1;
+const MAX_DURATION = 180;
 
 function ratioFromEvent(event: { clientX: number }, element: HTMLElement) {
   const rect = element.getBoundingClientRect();
@@ -38,12 +40,75 @@ function effectNames(effects: EffectInstance[]) {
     .join(" · ");
 }
 
+function layerTrackId(id: string): TrackId {
+  return `layer:${id}`;
+}
+
+function defaultTrackOrder(layers: ImageLayer[]): TrackId[] {
+  return ["text", ...layers.slice().reverse().map((layer) => layerTrackId(layer.id)), "frame", "audio"];
+}
+
+function syncTrackOrder(order: TrackId[], layers: ImageLayer[]): TrackId[] {
+  const defaults = defaultTrackOrder(layers);
+  const wanted = new Set(defaults);
+  const next = order.filter((id) => wanted.has(id));
+  for (const id of defaults) {
+    if (next.includes(id)) continue;
+    if (id.startsWith("layer:")) {
+      const frameIndex = next.indexOf("frame");
+      next.splice(frameIndex >= 0 ? frameIndex : next.length, 0, id);
+    } else {
+      next.push(id);
+    }
+  }
+  return next;
+}
+
 export function Timeline({ project, update, updateLayer, selection, onSelect, audio, clock, onSeek, onFindDrop }: Props) {
   const { duration, audioStart, text } = project;
   const tracksRef = useRef<HTMLDivElement>(null);
+  const labelsRef = useRef<HTMLDivElement>(null);
   const pct = (t: number) => `${(t / duration) * 100}%`;
   const beats = useMemo(() => beatsInRange(audio, audioStart, duration), [audio, audioStart, duration]);
-  const topFirst = project.layers.slice().reverse();
+  const layersById = useMemo(() => Object.fromEntries(project.layers.map((layer) => [layer.id, layer])), [project.layers]);
+
+  const [trackOrder, setTrackOrder] = useState<TrackId[]>(() => defaultTrackOrder(project.layers));
+  const [draggingTrack, setDraggingTrack] = useState<TrackId | null>(null);
+  const [durationDraft, setDurationDraft] = useState(String(duration));
+
+  useEffect(() => {
+    setTrackOrder((current) => syncTrackOrder(current, project.layers));
+  }, [project.layers]);
+
+  useEffect(() => {
+    setDurationDraft(String(duration));
+  }, [duration]);
+
+  const applyDuration = (raw: string) => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) {
+      setDurationDraft(String(duration));
+      return;
+    }
+    const max = audio ? Math.max(MIN_DURATION, Math.floor(audio.duration * 10) / 10) : MAX_DURATION;
+    const next = Math.min(max, Math.max(MIN_DURATION, Math.round(parsed * 10) / 10));
+    setDurationDraft(String(next));
+    if (next === duration) return;
+    update((p) => ({
+      duration: next,
+      audioStart: audio ? Math.min(p.audioStart, Math.max(0, audio.duration - next)) : 0,
+      text: {
+        ...p.text,
+        start: Math.min(p.text.start, Math.max(0, next - 1)),
+        end: p.text.end >= p.duration - 0.6 ? Math.max(0.5, next - 0.5) : Math.min(p.text.end, next),
+      },
+      layers: p.layers.map((layer) => ({
+        ...layer,
+        start: Math.min(layer.start, Math.max(0, next - MIN_LENGTH)),
+        end: layer.end >= p.duration - 0.01 ? next : Math.min(Math.max(layer.end, layer.start + MIN_LENGTH), next),
+      })),
+    }));
+  };
 
   const scrubbing = useRef(false);
   const scrub = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -60,28 +125,83 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
     scrubbing.current = false;
   };
 
+  const reorderTrack = (fromId: TrackId, clientY: number) => {
+    const root = labelsRef.current;
+    if (!root) return;
+    const labels = [...root.querySelectorAll<HTMLElement>("[data-track-id]")];
+    if (!labels.length) return;
+    let targetIndex = trackOrder.length - 1;
+    for (let i = 0; i < labels.length; i++) {
+      const rect = labels[i].getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) {
+        targetIndex = i;
+        break;
+      }
+    }
+    setTrackOrder((current) => {
+      const from = current.indexOf(fromId);
+      if (from < 0 || from === targetIndex) return current;
+      const next = current.slice();
+      next.splice(from, 1);
+      next.splice(targetIndex, 0, fromId);
+      return next;
+    });
+  };
+
+  const onTrackLabelPointerDown = (trackId: TrackId) => (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const startY = event.clientY;
+    let dragging = false;
+
+    const onMove = (move: PointerEvent) => {
+      if (!dragging && Math.abs(move.clientY - startY) < 4) return;
+      dragging = true;
+      setDraggingTrack(trackId);
+      reorderTrack(trackId, move.clientY);
+    };
+    const onUp = () => {
+      target.removeEventListener("pointermove", onMove);
+      target.removeEventListener("pointerup", onUp);
+      setDraggingTrack(null);
+      if (!dragging) {
+        if (trackId === "frame") onSelect({ kind: "frame" });
+        else if (trackId.startsWith("layer:")) onSelect({ kind: "layer", id: trackId.slice(6) });
+      }
+    };
+    target.addEventListener("pointermove", onMove);
+    target.addEventListener("pointerup", onUp);
+  };
+
   return (
     <section className={styles.timeline}>
       <div className={styles.timelineHeader}>
         <Label>Timeline</Label>
         <div className={styles.timelineControls}>
-          <span className={styles.fieldLabel}>Clip length</span>
-          <Segmented
-            value={duration}
-            options={DURATIONS.map((d) => ({ value: d, label: `${d}s` }))}
-            onChange={(next) =>
-              update((p) => ({
-                duration: next,
-                audioStart: audio ? Math.min(p.audioStart, Math.max(0, audio.duration - next)) : 0,
-                text: { ...p.text, start: Math.min(p.text.start, next - 1), end: p.text.end >= p.duration - 0.6 ? next - 0.5 : Math.min(p.text.end, next) },
-                layers: p.layers.map((layer) => ({
-                  ...layer,
-                  start: Math.min(layer.start, next - MIN_LENGTH),
-                  end: layer.end >= p.duration - 0.01 ? next : Math.min(Math.max(layer.end, layer.start + MIN_LENGTH), next),
-                })),
-              }))
-            }
-          />
+          <label className={styles.durationField}>
+            <span className={styles.fieldLabel}>Clip length</span>
+            <input
+              className={styles.durationInput}
+              type="number"
+              inputMode="decimal"
+              min={MIN_DURATION}
+              max={audio ? Math.max(MIN_DURATION, Math.floor(audio.duration * 10) / 10) : MAX_DURATION}
+              step={0.1}
+              value={durationDraft}
+              aria-label="Clip length in seconds"
+              onChange={(event) => setDurationDraft(event.target.value)}
+              onBlur={() => applyDuration(durationDraft)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            <span className={styles.fieldLabel}>s</span>
+          </label>
         </div>
         {audio && (
           <button type="button" className={styles.textButton} onClick={onFindDrop}>
@@ -93,39 +213,88 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
       {audio && <TrackOverview audio={audio} start={audioStart} duration={duration} onChange={(s) => update({ audioStart: s })} />}
 
       <div className={styles.timelineBody} data-lenis-prevent>
-        <div className={styles.trackLabels}>
+        <div className={styles.trackLabels} ref={labelsRef}>
           <div className={styles.rulerSpacer} />
-          <div className={styles.trackLabel}>
-            <span className={styles.trackDot} data-kind="text" />
-            Text
-          </div>
-          {topFirst.map((layer) => {
+          {trackOrder.map((trackId) => {
+            if (trackId === "text") {
+              return (
+                <div
+                  key={trackId}
+                  data-track-id={trackId}
+                  className={draggingTrack === trackId ? styles.trackLabelDragging : styles.trackLabel}
+                  onPointerDown={onTrackLabelPointerDown(trackId)}
+                >
+                  <span className={styles.trackHandle} aria-hidden>
+                    ⋮⋮
+                  </span>
+                  <span className={styles.trackDot} data-kind="text" />
+                  <span className={styles.trackLabelText}>Text</span>
+                </div>
+              );
+            }
+            if (trackId === "frame") {
+              return (
+                <div
+                  key={trackId}
+                  data-track-id={trackId}
+                  role="button"
+                  tabIndex={0}
+                  className={
+                    draggingTrack === trackId
+                      ? styles.trackLabelDragging
+                      : selection.kind === "frame"
+                        ? styles.trackLabelActive
+                        : styles.trackLabelButton
+                  }
+                  onPointerDown={onTrackLabelPointerDown(trackId)}
+                >
+                  <span className={styles.trackHandle} aria-hidden>
+                    ⋮⋮
+                  </span>
+                  <span className={styles.trackDot} data-kind="frame" />
+                  <span className={styles.trackLabelText}>Whole frame</span>
+                </div>
+              );
+            }
+            if (trackId === "audio") {
+              return (
+                <div
+                  key={trackId}
+                  data-track-id={trackId}
+                  className={draggingTrack === trackId ? styles.trackLabelDragging : styles.trackLabel}
+                  onPointerDown={onTrackLabelPointerDown(trackId)}
+                >
+                  <span className={styles.trackHandle} aria-hidden>
+                    ⋮⋮
+                  </span>
+                  <span className={styles.trackDot} data-kind="audio" />
+                  <span className={styles.trackLabelText}>{audio ? "Audio" : "Test beat · 120 BPM"}</span>
+                </div>
+              );
+            }
+            const layer = layersById[trackId.slice(6)];
+            if (!layer) return null;
             const selected = selection.kind === "layer" && selection.id === layer.id;
             return (
-              <button
-                key={layer.id}
-                type="button"
-                className={selected ? styles.trackLabelActive : styles.trackLabelButton}
-                onClick={() => onSelect({ kind: "layer", id: layer.id })}
+              <div
+                key={trackId}
+                data-track-id={trackId}
+                role="button"
+                tabIndex={0}
+                className={
+                  draggingTrack === trackId ? styles.trackLabelDragging : selected ? styles.trackLabelActive : styles.trackLabelButton
+                }
                 style={{ opacity: layer.visible ? 1 : 0.4 }}
+                onPointerDown={onTrackLabelPointerDown(trackId)}
               >
+                <span className={styles.trackHandle} aria-hidden>
+                  ⋮⋮
+                </span>
                 <span className={styles.trackDot} data-kind="art" />
                 <span className={styles.trackLabelText}>{layer.name}</span>
-              </button>
+              </div>
             );
           })}
-          <button
-            type="button"
-            className={selection.kind === "frame" ? styles.trackLabelActive : styles.trackLabelButton}
-            onClick={() => onSelect({ kind: "frame" })}
-          >
-            <span className={styles.trackDot} data-kind="frame" />
-            Whole frame
-          </button>
-          <div className={styles.trackLabel}>
-            <span className={styles.trackDot} data-kind="audio" />
-            {audio ? "Audio" : "Test beat · 120 BPM"}
-          </div>
         </div>
 
         <div
@@ -137,32 +306,66 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
           onPointerCancel={scrubEnd}
         >
           <div className={styles.ruler}>
-            {Array.from({ length: duration + 1 }).map((_, s) => (
+            {Array.from({ length: Math.floor(duration) + 1 }).map((_, s) => (
               <span key={s} className={s % 5 === 0 ? styles.tickMajor : styles.tick} style={{ left: pct(s) }}>
                 {s % 5 === 0 && <span className={styles.tickLabel}>{s}s</span>}
               </span>
             ))}
           </div>
 
-          <div className={styles.track}>
-            {text.enabled && (
-              <RangeBar
-                tracksRef={tracksRef}
-                duration={duration}
-                range={text}
-                minLength={0.5}
-                className={styles.textBar}
-                label={text.title || "Title"}
-                onChange={(range) => update((p) => ({ text: { ...p.text, ...range } }))}
-              />
-            )}
-          </div>
-
-          {topFirst.map((layer) => {
+          {trackOrder.map((trackId) => {
+            if (trackId === "text") {
+              return (
+                <div key={trackId} className={styles.track} style={{ opacity: draggingTrack === trackId ? 0.45 : 1 }}>
+                  {text.enabled && (
+                    <RangeBar
+                      tracksRef={tracksRef}
+                      duration={duration}
+                      range={text}
+                      minLength={0.5}
+                      className={styles.textBar}
+                      label={text.title || "Title"}
+                      onChange={(range) => update((p) => ({ text: { ...p.text, ...range } }))}
+                    />
+                  )}
+                </div>
+              );
+            }
+            if (trackId === "frame") {
+              return (
+                <div key={trackId} className={styles.track} style={{ opacity: draggingTrack === trackId ? 0.45 : 1 }}>
+                  <div
+                    className={selection.kind === "frame" ? styles.frameBarActive : styles.frameBar}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      onSelect({ kind: "frame" });
+                    }}
+                  >
+                    <span className={styles.barLabel}>{effectNames(project.frameEffects) || "No whole-frame effects"}</span>
+                  </div>
+                </div>
+              );
+            }
+            if (trackId === "audio") {
+              return (
+                <div key={trackId} className={styles.track} style={{ opacity: draggingTrack === trackId ? 0.45 : 1 }}>
+                  {audio ? (
+                    <Waveform peaks={audio.peaks} fps={audio.fps} start={audioStart} length={duration} className={styles.clipWave} />
+                  ) : (
+                    <div className={styles.testBeat} />
+                  )}
+                  {beats.map((b) => (
+                    <span key={b} className={styles.beatMark} style={{ left: pct(b) }} />
+                  ))}
+                </div>
+              );
+            }
+            const layer = layersById[trackId.slice(6)];
+            if (!layer) return null;
             const selected = selection.kind === "layer" && selection.id === layer.id;
             const effects = effectNames(layer.effects);
             return (
-              <div key={layer.id} className={styles.track}>
+              <div key={trackId} className={styles.track} style={{ opacity: draggingTrack === trackId ? 0.45 : 1 }}>
                 <RangeBar
                   tracksRef={tracksRef}
                   duration={duration}
@@ -177,29 +380,6 @@ export function Timeline({ project, update, updateLayer, selection, onSelect, au
               </div>
             );
           })}
-
-          <div className={styles.track}>
-            <div
-              className={selection.kind === "frame" ? styles.frameBarActive : styles.frameBar}
-              onPointerDown={(event) => {
-                event.stopPropagation();
-                onSelect({ kind: "frame" });
-              }}
-            >
-              <span className={styles.barLabel}>{effectNames(project.frameEffects) || "No whole-frame effects"}</span>
-            </div>
-          </div>
-
-          <div className={styles.track}>
-            {audio ? (
-              <Waveform peaks={audio.peaks} fps={audio.fps} start={audioStart} length={duration} className={styles.clipWave} />
-            ) : (
-              <div className={styles.testBeat} />
-            )}
-            {beats.map((b) => (
-              <span key={b} className={styles.beatMark} style={{ left: pct(b) }} />
-            ))}
-          </div>
 
           <Playhead clock={clock} duration={duration} />
         </div>

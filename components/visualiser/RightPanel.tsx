@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Label, SelectField, Segmented, Slider } from "./controls";
 import { EffectsStack } from "./EffectsPanel";
 import { BLEND_MODES, type BlendMode, type ImageLayer, type Project, type Selection } from "./types";
@@ -13,34 +14,58 @@ type Props = {
   onFrameEffectsChange: (effects: Project["frameEffects"]) => void;
 };
 
+type RightTab = "layer" | "effects" | "frame";
+
 const BLEND_OPTIONS = (Object.keys(BLEND_MODES) as BlendMode[]).map((value) => ({ value, label: BLEND_MODES[value].label }));
 
 export function RightPanel({ project, selection, onSelect, updateLayer, onFrameEffectsChange }: Props) {
   const layer = selection.kind === "layer" ? project.layers.find((l) => l.id === selection.id) : undefined;
   const fallbackLayer = layer ?? project.layers[project.layers.length - 1];
+  const [tab, setTab] = useState<RightTab>(selection.kind === "frame" ? "frame" : "layer");
+
+  useEffect(() => {
+    if (selection.kind === "frame") {
+      setTab("frame");
+      return;
+    }
+    setTab((current) => (current === "frame" ? "layer" : current));
+  }, [selection]);
+
+  const openLayerTab = () => {
+    if (!fallbackLayer) return;
+    setTab("layer");
+    onSelect({ kind: "layer", id: fallbackLayer.id });
+  };
+
+  const openEffectsTab = () => {
+    if (!fallbackLayer) return;
+    setTab("effects");
+    onSelect({ kind: "layer", id: fallbackLayer.id });
+  };
+
+  const openFrameTab = () => {
+    setTab("frame");
+    onSelect({ kind: "frame" });
+  };
+
+  const activeLayer = tab === "effects" || tab === "layer" ? fallbackLayer : layer;
 
   return (
     <aside className={styles.rightPanel}>
       <div className={styles.tabs}>
-        <button
-          type="button"
-          className={selection.kind === "layer" ? styles.tabActive : styles.tab}
-          onClick={() => fallbackLayer && onSelect({ kind: "layer", id: fallbackLayer.id })}
-          disabled={!fallbackLayer}
-        >
+        <button type="button" className={tab === "layer" ? styles.tabActive : styles.tab} onClick={openLayerTab} disabled={!fallbackLayer}>
           Layer
         </button>
-        <button
-          type="button"
-          className={selection.kind === "frame" ? styles.tabActive : styles.tab}
-          onClick={() => onSelect({ kind: "frame" })}
-        >
+        <button type="button" className={tab === "effects" ? styles.tabActive : styles.tab} onClick={openEffectsTab} disabled={!fallbackLayer}>
+          Effects
+        </button>
+        <button type="button" className={tab === "frame" ? styles.tabActive : styles.tab} onClick={openFrameTab}>
           Whole frame
         </button>
       </div>
 
       <div className={styles.panelScroll} data-lenis-prevent>
-        {selection.kind === "frame" && (
+        {tab === "frame" && (
           <EffectsStack
             title="Whole-frame effects"
             emptyHint="These run on the finished frame, over every layer and the text. Good for grain, vignette, VHS and strobes."
@@ -49,20 +74,22 @@ export function RightPanel({ project, selection, onSelect, updateLayer, onFrameE
           />
         )}
 
-        {selection.kind === "layer" && !layer && <p className={styles.hint}>Add an image in the Layers tab to get started.</p>}
+        {tab === "layer" && !activeLayer && <p className={styles.hint}>Add an image in the Layers tab to get started.</p>}
 
-        {selection.kind === "layer" && layer && (
-          <div className={styles.stack}>
-            <LayerSettings layer={layer} duration={project.duration} update={(patch) => updateLayer(layer.id, patch)} />
-            <div className={styles.sectionDivider} />
-            <EffectsStack
-              key={layer.id}
-              title="Layer effects"
-              emptyHint="No effects on this layer. Pick a preset, or add effects one by one."
-              effects={layer.effects}
-              onChange={(effects) => updateLayer(layer.id, { effects })}
-            />
-          </div>
+        {tab === "layer" && activeLayer && (
+          <LayerSettings layer={activeLayer} duration={project.duration} update={(patch) => updateLayer(activeLayer.id, patch)} />
+        )}
+
+        {tab === "effects" && !activeLayer && <p className={styles.hint}>Add an image first, then you can stack effects on it.</p>}
+
+        {tab === "effects" && activeLayer && (
+          <EffectsStack
+            key={activeLayer.id}
+            title={`Effects · ${activeLayer.name}`}
+            emptyHint="No effects on this layer. Pick a preset, or add effects one by one."
+            effects={activeLayer.effects}
+            onChange={(effects) => updateLayer(activeLayer.id, { effects })}
+          />
         )}
       </div>
     </aside>
