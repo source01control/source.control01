@@ -184,6 +184,7 @@ const MODE_INDEX: Record<SceneType, number> = {
   tunnel: 2,
   chromatic: 3,
   grid: 4,
+  matrix: 5,
 };
 
 /** Bump when the shader changes so the renderer drops a stale WebGL program. */

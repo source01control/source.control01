@@ -1,5 +1,6 @@
 import { EFFECTS_BY_ID } from "./effects";
 import { resetContext } from "./effects/helpers";
+import { MatrixVideoScene } from "./scenes/matrix-video";
 import { FIELD_SCENE_VERSION, ReactiveFieldScene } from "./scenes/reactive-field";
 import {
   BLEND_MODES,
@@ -63,6 +64,7 @@ export class Renderer {
   private sceneLayerCanvas: HTMLCanvasElement | null = null;
   private blurCache: { key: string; canvas: HTMLCanvasElement } | null = null;
   private fieldScene: ReactiveFieldScene | null = null;
+  private matrixScene: MatrixVideoScene | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {}
 
@@ -145,18 +147,24 @@ export class Renderer {
     const scene = project.scene ?? DEFAULT_SCENE;
     let sceneCanvas: HTMLCanvasElement | null = null;
 
-    // Procedural scene sits behind artwork and also grades into opaque pixels via Blend.
+    // Procedural scene (or the Matrix clip) sits behind artwork and grades into it via Blend.
     if (project.background === "field") {
       try {
-        if (!this.fieldScene || this.fieldScene.version !== FIELD_SCENE_VERSION) {
-          this.fieldScene = new ReactiveFieldScene();
+        if (scene.type === "matrix") {
+          this.matrixScene ??= new MatrixVideoScene();
+          this.matrixScene.render(width, height, time, audio, scene);
+          sceneCanvas = this.matrixScene.canvas;
+        } else {
+          if (!this.fieldScene || this.fieldScene.version !== FIELD_SCENE_VERSION) {
+            this.fieldScene = new ReactiveFieldScene();
+          }
+          this.fieldScene.render(width, height, time, audio, scene);
+          sceneCanvas = this.fieldScene.canvas;
         }
-        this.fieldScene.render(width, height, time, audio, scene);
-        sceneCanvas = this.fieldScene.canvas;
         resetContext(g);
         g.drawImage(sceneCanvas, 0, 0, width, height);
       } catch {
-        // WebGL unavailable — keep the solid black fill.
+        // WebGL or video unavailable — keep the solid black fill.
       }
     }
 

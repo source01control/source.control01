@@ -515,10 +515,11 @@ function TrackOverview({
   const ref = useRef<HTMLDivElement>(null);
   const total = audio.duration;
   const maxStart = Math.max(0, total - duration);
+  const [locked, setLocked] = useState(false);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || locked) return;
     el.setPointerCapture(event.pointerId);
     const t = ratioFromEvent(event, el) * total;
     const inside = t >= start && t <= start + duration;
@@ -539,10 +540,30 @@ function TrackOverview({
 
   return (
     <div className={styles.overview}>
-      <span className={styles.overviewLabel}>Full track · drag the window to choose the section</span>
-      <div ref={ref} className={styles.overviewTrack} onPointerDown={onPointerDown}>
+      <div className={styles.overviewLead}>
+        <span className={styles.overviewLabel}>
+          {locked ? "Section locked" : "Full track · drag the window to choose the section"}
+        </span>
+        <button
+          type="button"
+          className={locked ? styles.lockButtonOn : styles.lockButton}
+          aria-pressed={locked}
+          title={locked ? "Unlock the waveform selection" : "Lock the waveform selection so it can't be moved"}
+          onClick={() => setLocked((value) => !value)}
+        >
+          {locked ? "Locked" : "Lock"}
+        </button>
+      </div>
+      <div
+        ref={ref}
+        className={locked ? styles.overviewTrackLocked : styles.overviewTrack}
+        onPointerDown={onPointerDown}
+      >
         <Waveform peaks={audio.peaks} fps={audio.fps} start={0} length={total} className={styles.overviewWave} />
-        <div className={styles.overviewWindow} style={{ left: `${(start / total) * 100}%`, width: `${(duration / total) * 100}%` }} />
+        <div
+          className={locked ? styles.overviewWindowLocked : styles.overviewWindow}
+          style={{ left: `${(start / total) * 100}%`, width: `${(duration / total) * 100}%` }}
+        />
         <span className={styles.overviewTime}>
           {formatTime(start).slice(0, 5)} – {formatTime(start + duration).slice(0, 5)}
         </span>

@@ -12,6 +12,7 @@ import { buildPresetEffects, PRESETS, type Preset } from "./presets";
 import { Renderer, resolveFontFamilies, type Artwork, type Assets, type FontFamilies } from "./renderer";
 import { RightPanel } from "./RightPanel";
 import { MobileTour } from "./MobileTour";
+import { assetsToStored, fileToStored, loadAutosave, saveAutosave } from "./storage";
 import { Timeline } from "./Timeline";
 import { ASPECT_SIZES, DEFAULT_SCENE, type AspectRatio, type ImageLayer, type Project, type Selection } from "./types";
 import styles from "./visualiser.module.css";
@@ -69,12 +70,15 @@ export function Visualiser() {
   const [dragging, setDragging] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const [mp4, setMp4] = useState(true);
+  const [hydrated, setHydrated] = useState(false);
+  const [autosaveLabel, setAutosaveLabel] = useState<string | null>(null);
   const clock = useMemo(() => createClock(), []);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const beatLightRef = useRef<HTMLSpanElement>(null);
   const exportAbort = useRef<AbortController | null>(null);
   const dirty = useRef(true);
+  const audioFileRef = useRef<File | null>(null);
   const live = useRef({ project, assets, audio, fonts, playing, selection, previewing });
   live.current = { project, assets, audio, fonts, playing, selection, previewing };
 
@@ -117,6 +121,70 @@ export function Visualiser() {
   useEffect(() => {
     dirty.current = true;
   }, [project, assets, audio, fonts, selection, previewing]);
+
+  // Restore the last session from IndexedDB before enabling autosave.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const snap = await loadAutosave();
+      if (cancelled) return;
+      if (snap) {
+        setProject(snap.project);
+        setSelection(snap.selection ?? { kind: "frame" });
+        const nextAssets: Assets = {};
+        for (const image of snap.images) {
+          try {
+            const blob = new Blob([image.buffer], { type: image.type || "image/png" });
+            const url = URL.createObjectURL(blob);
+            nextAssets[image.id] = await loadImage(url, image.name);
+          } catch {
+            // Skip a broken image.
+          }
+        }
+        if (!cancelled) setAssets(nextAssets);
+        if (snap.audio) {
+          const file = new File([snap.audio.buffer], snap.audio.name, {
+            type: snap.audio.type || "audio/mpeg",
+          });
+          audioFileRef.current = file;
+          try {
+            const analysis = await loadAudioFile(file);
+            if (!cancelled) setAudio(analysis);
+          } catch {
+            audioFileRef.current = null;
+          }
+        }
+      }
+      if (!cancelled) setHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Debounced autosave of project + media so refresh doesn't wipe work.
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const images = await assetsToStored(assets);
+          const audioStored = audioFileRef.current ? await fileToStored(audioFileRef.current) : null;
+          await saveAutosave({
+            project,
+            selection,
+            images,
+            audio: audio && audioStored ? audioStored : null,
+          });
+          setAutosaveLabel("Autosaved");
+          window.setTimeout(() => setAutosaveLabel(null), 1600);
+        } catch {
+          // Ignore quota / private-mode failures; editing still works.
+        }
+      })();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, project, assets, audio, selection]);
 
   // Size the buffer once on mount; the rAF loop keeps it in sync after that.
   useEffect(() => {
@@ -326,6 +394,7 @@ export function Visualiser() {
       setAudioStatus(`Analysing ${file.name}…`);
       try {
         const analysis = await loadAudioFile(file);
+        audioFileRef.current = file;
         setAudio(analysis);
         update((p) => ({ audioStart: findDrop(analysis, Math.min(p.duration, analysis.duration)) }));
         clock.set(0);
@@ -524,16 +593,22 @@ export function Visualiser() {
             aria-label="Project name"
           />
           <div className={styles.topBarSpacer} />
+          {autosaveLabel && <span className={styles.autosaveLabel}>{autosaveLabel}</span>}
           <Segmented<AspectRatio>
             value={project.aspect}
             options={(Object.keys(ASPECT_SIZES) as AspectRatio[]).map((value) => ({ value, label: value }))}
             onChange={(aspect) => update({ aspect })}
           />
           <span className={styles.aspectLabel}>{size.label}</span>
-          <button type="button" className={styles.previewButton} onClick={enterPreview} disabled={!fonts}>
+          <button type="button" className={styles.previewButton} onClick={enterPreview} disabled={!fonts || !hydrated}>
             Preview
           </button>
-          <button type="button" className={styles.exportButton} onClick={startExport} disabled={!fonts || exportState.status === "recording"}>
+          <button
+            type="button"
+            className={styles.exportButton}
+            onClick={startExport}
+            disabled={!fonts || !hydrated || exportState.status === "recording"}
+          >
             Export {mp4 ? "MP4" : "video"}
           </button>
         </header>

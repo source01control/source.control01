@@ -240,6 +240,14 @@
   flex: 1;
 }
 
+.autosaveLabel {
+  color: var(--vz-muted);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .aspectLabel {
   color: var(--vz-faint);
   font-size: 10px;
@@ -1275,11 +1283,45 @@
   border-bottom: 1px solid var(--vz-line);
 }
 
-.overviewLabel {
+.overviewLead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 0 18px;
+  min-width: 0;
+}
+
+.overviewLabel {
   font-size: 10px;
   line-height: 1.4;
   color: var(--vz-faint);
+  min-width: 0;
+}
+
+.lockButton,
+.lockButtonOn {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--vz-line);
+  background: transparent;
+  color: var(--vz-muted);
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lockButton:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.lockButtonOn {
+  border-color: var(--vz-signal);
+  background: var(--vz-signal-soft);
+  color: var(--vz-signal);
 }
 
 .overviewTrack {
@@ -1288,6 +1330,13 @@
   margin-right: 18px;
   cursor: grab;
   touch-action: none;
+}
+
+.overviewTrackLocked {
+  position: relative;
+  height: 40px;
+  margin-right: 18px;
+  cursor: default;
 }
 
 .overviewWave {
@@ -1304,6 +1353,15 @@
   bottom: 0;
   border: 1px solid var(--vz-signal);
   background: var(--vz-signal-soft);
+}
+
+.overviewWindowLocked {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px dashed rgba(125, 255, 90, 0.5);
+  background: rgba(125, 255, 90, 0.06);
+  cursor: default;
 }
 
 .overviewTime {

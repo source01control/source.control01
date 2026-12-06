@@ -139,7 +139,7 @@ export type ImageLayer = {
 };
 
 /** Procedural WebGL background patterns used when background is "field". */
-export type SceneType = "field" | "liquid" | "tunnel" | "chromatic" | "grid";
+export type SceneType = "field" | "liquid" | "tunnel" | "chromatic" | "grid" | "matrix";
 
 export type SceneSettings = {
   type: SceneType;
@@ -167,6 +167,7 @@ export const SCENE_OPTIONS: { value: SceneType; label: string }[] = [
   { value: "tunnel", label: "Tunnel" },
   { value: "chromatic", label: "Chromatic" },
   { value: "grid", label: "Grid Warp" },
+  { value: "matrix", label: "Code Rain" },
 ];
 
 export type Project = {
